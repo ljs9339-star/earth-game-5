@@ -1,0 +1,2994 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>멸종위기 곤충 탐험 게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-title: 'Jua', sans-serif;
+      --font-body: 'Noto Sans KR', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: var(--font-body);
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #e8f5e9 0%, #fffde7 50%, #e0f7fa 100%);
+      color: #1b3b2b;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .title-font {
+      font-family: var(--font-title);
+      letter-spacing: 0.02em;
+    }
+
+    /* 3D 입체 게임 버튼 스타일 */
+    .btn-game {
+      font-family: var(--font-title);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), 0 8px 16px rgba(0, 0, 0, 0.14);
+      border: 3px solid rgba(255, 255, 255, 0.65);
+    }
+    .btn-game:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-2px);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-game:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* 곤충 숨은그림 인터랙션 - 자연 환경에 스며든 보호색/은폐 연출 */
+    .hidden-insect {
+      position: absolute;
+      cursor: pointer;
+      transform-origin: center center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.28s ease, opacity 0.28s ease;
+      z-index: 12;
+      /* 주변 환경과 자연스럽게 어우러지는 그림자 및 명암 */
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) contrast(0.96) saturate(0.92);
+    }
+    /* 곤충 숨은그림 인터랙션 - 3D 입체 음영 및 실사 배경 동화 연출 */
+    .hidden-insect {
+      position: absolute;
+      cursor: pointer;
+      transform-origin: center center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.28s ease, opacity 0.28s ease;
+      z-index: 12;
+      /* 실사 배경의 햇살·그늘과 자연스럽게 동화되는 다중 그림자 및 색감 */
+      filter: drop-shadow(1px 3px 3px rgba(10, 20, 8, 0.78)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.55)) contrast(1.03) saturate(0.96) brightness(0.95);
+    }
+    /* 살아있는 곤충의 미세한 숨쉬기/움직임 효과 */
+    .hidden-insect svg {
+      animation: insectAlive 3.4s ease-in-out infinite;
+    }
+    @keyframes insectAlive {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    /* 터치/클릭 편의성을 위한 투명 확장 히트박스 */
+    .hidden-insect::before {
+      content: '';
+      position: absolute;
+      inset: -12px;
+      border-radius: 9999px;
+      background: transparent;
+    }
+    .hidden-insect:hover:not(.found) {
+      transform: translate(-50%, -50%) scale(1.09) !important;
+      filter: drop-shadow(2px 5px 7px rgba(0, 0, 0, 0.85)) contrast(1.06) brightness(1.02);
+    }
+    .hidden-insect.found {
+      pointer-events: none;
+      z-index: 28 !important;
+      animation: foundPop 0.75s ease forwards;
+    }
+
+    /* 실사풍 생태 배경 캔버스 */
+    .habitat-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* 전경 은폐/엄폐 레이어 (잎사귀, 꽃잎, 풀줄기, 물결이 곤충 위를 부분적으로 덮음) */
+    .foreground-occlusion {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 18;
+    }
+
+    /* 돋보기 확대 렌즈 */
+    .magnifier-lens {
+      position: absolute;
+      width: 132px;
+      height: 132px;
+      border-radius: 9999px;
+      border: 4px solid #fbbf24;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45), inset 0 0 18px rgba(255,255,255,0.45);
+      pointer-events: none;
+      z-index: 35;
+      overflow: hidden;
+      display: none;
+      transform: translate(-50%, -50%);
+      background: rgba(255,255,255,0.1);
+    }
+
+    @keyframes foundPop {
+      0% { filter: drop-shadow(0 0 0px gold); }
+      45% { filter: drop-shadow(0 0 18px #ffd54f) brightness(1.25); }
+      100% { filter: drop-shadow(0 0 10px #69f0ae) brightness(1.08); opacity: 1; }
+    }
+
+    /* 힌트 반짝이 링 */
+    .hint-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 5px dashed #ffeb3b;
+      background: radial-gradient(circle, rgba(255,235,59,0.35) 0%, rgba(255,152,0,0) 70%);
+      box-shadow: 0 0 25px #ff9800, inset 0 0 15px #fff59d;
+      pointer-events: none;
+      z-index: 30;
+      animation: pulseRing 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.85) rotate(0deg); opacity: 0.95; }
+      50% { transform: translate(-50%, -50%) scale(1.25) rotate(180deg); opacity: 0.6; }
+    }
+
+    /* 배경 나뭇잎/물결 미세 애니메이션 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+    .shake-wrong {
+      animation: shakeWrong 0.45s ease;
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e8f5e9;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #66bb6a;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- 상단 공통 네비게이션 바 -->
+  <header class="w-full bg-gradient-to-r from-emerald-800 via-green-700 to-teal-800 text-white shadow-lg border-b-4 border-amber-400 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 bg-amber-300 rounded-2xl flex items-center justify-center shadow-inner border-2 border-white text-2xl sm:text-3xl">
+          🪲
+        </div>
+        <div>
+          <h1 class="title-font text-xl sm:text-2xl md:text-3xl text-amber-200 drop-shadow leading-tight">
+            멸종위기 곤충 탐험 게임
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-100 font-bold">대한민국 환경부 지정 멸종위기 야생생물 Ⅰ·Ⅱ급 29종 대탐험!</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div id="quizStatusPill" class="hidden sm:flex items-center gap-1.5 bg-emerald-900/70 border border-emerald-400/50 px-3 py-1 rounded-xl text-xs font-bold text-amber-200">
+          🔒 퀴즈 미통과
+        </div>
+        <button id="soundToggleBtn" onclick="toggleSound()" class="btn-game bg-amber-400 hover:bg-amber-300 text-emerald-950 px-3 py-1.5 rounded-xl text-sm sm:text-base flex items-center gap-1">
+          <span id="soundIcon">🔊</span> <span class="hidden sm:inline">소리 켜짐</span>
+        </button>
+        <button onclick="openEncyclopediaModal()" class="btn-game bg-sky-400 hover:bg-sky-300 text-sky-950 px-3 py-1.5 rounded-xl text-sm sm:text-base flex items-center gap-1">
+          📖 <span>곤충 도감 (<span id="foundCountBadge">0</span>/31)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main id="appContainer" class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-4 flex flex-col justify-center">
+    <!-- 화면들이 동적으로 렌더링됩니다 -->
+  </main>
+
+  <!-- 곤충 발견 / 도감 상세 카드 모달 (전체 도감 모달보다 항상 앞에 표시되도록 z-[70] 설정) -->
+  <div id="insectModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-[70] p-3 sm:p-5">
+    <div class="bg-gradient-to-b from-amber-50 to-white border-4 border-emerald-500 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative transform transition-all">
+      <div id="modalBadge" class="inline-block px-3.5 py-1 rounded-full text-sm font-black mb-2 shadow-sm">
+        멸종위기 야생생물 Ⅰ급
+      </div>
+      <div class="flex flex-col sm:flex-row items-center gap-4 bg-emerald-50/90 p-4 rounded-2xl border-2 border-emerald-200 mb-4">
+        <div id="modalSvgContainer" class="w-40 h-40 sm:w-44 sm:h-44 aspect-square flex items-center justify-center bg-gradient-to-br from-white via-amber-50 to-emerald-100 rounded-2xl shadow-inner border-2 border-amber-300 overflow-hidden shrink-0 drop-shadow-md">
+          <!-- 정사각형 1:1 실사 곤충 사진 -->
+        </div>
+        <div class="text-center sm:text-left">
+          <h3 id="modalTitle" class="title-font text-3xl text-emerald-900 mb-1">장수하늘소</h3>
+          <p id="modalSciName" class="text-xs text-emerald-700 italic mb-2">Callipogon relictus</p>
+          <div class="space-y-1 text-sm text-gray-800">
+            <p><span class="font-bold text-emerald-800">🏡 사는 곳:</span> <span id="modalHabitat"></span></p>
+            <p><span class="font-bold text-emerald-800">🍃 좋아하는 먹이:</span> <span id="modalFood"></span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-amber-100/80 rounded-2xl p-3.5 border-2 border-amber-300 mb-4">
+        <h4 class="title-font text-lg text-amber-900 mb-1">🔍 곤충 박사의 비밀 노트</h4>
+        <p id="modalDesc" class="text-sm sm:text-base text-gray-800 leading-relaxed font-medium"></p>
+      </div>
+
+      <button onclick="closeInsectModal()" class="btn-game w-full bg-emerald-500 hover:bg-emerald-400 text-white py-3 rounded-2xl text-xl">
+        멋져요! 계속 탐험하기 ✨
+      </button>
+    </div>
+  </div>
+
+  <!-- 전체 도감 모달 (언제든 발견한 곤충 + 보너스 곤충 확인) -->
+  <div id="bookModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-3 sm:p-5">
+    <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-amber-400 to-yellow-300 px-5 py-3.5 flex items-center justify-between border-b-2 border-amber-500">
+        <h3 class="title-font text-2xl sm:text-3xl text-amber-950">📚 나의 멸종위기 곤충 탐험 도감</h3>
+        <button onclick="closeEncyclopediaModal()" class="btn-game bg-red-500 text-white px-4 py-1.5 rounded-xl text-base">닫기 ✖</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-5" id="bookContent">
+        <!-- 도감 그리드 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 퀴즈 정답/오답 피드백 모달 -->
+  <div id="quizFeedbackModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div id="quizFeedbackBox" class="bg-white border-4 border-emerald-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+      <div id="fbEmoji" class="text-6xl mb-2">🎉</div>
+      <h3 id="fbTitle" class="title-font text-3xl text-emerald-700 mb-2">정답이에요!</h3>
+      <p id="fbText" class="text-base sm:text-lg text-gray-700 font-medium bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200 mb-5 leading-relaxed"></p>
+      <button id="fbNextBtn" class="btn-game w-full bg-emerald-500 text-white py-3 rounded-2xl text-xl">
+        다음 문제로 고고! 🚀
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. Web Audio API 효과음 시스템 (외부 오디오 파일 없이 맑고 경쾌한 효과음 생성)
+       ========================================================================= */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        console.warn('AudioContext 초기화 생략:', e);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      const btn = document.getElementById('soundToggleBtn');
+      if (icon) icon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (btn) {
+        const label = btn.querySelector('span:last-child');
+        if (label) label.textContent = soundEnabled ? '소리 켜짐' : '소리 꺼짐';
+      }
+      if (soundEnabled) {
+        initAudio();
+        playTone(587.33, 'sine', 0.12);
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.18, delay = 0) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {
+        // 오디오 재생 예외 무시
+      }
+    }
+
+    function playCorrectSound() {
+      playTone(523.25, 'triangle', 0.14, 0);
+      playTone(659.25, 'triangle', 0.14, 0.11);
+      playTone(783.99, 'triangle', 0.24, 0.22);
+    }
+
+    function playWrongSound() {
+      playTone(311.13, 'sawtooth', 0.18, 0);
+      playTone(233.08, 'sawtooth', 0.28, 0.16);
+    }
+
+    function playFoundSound() {
+      playTone(587.33, 'sine', 0.12, 0);
+      playTone(739.99, 'sine', 0.12, 0.09);
+      playTone(880.0, 'sine', 0.14, 0.18);
+      playTone(1174.66, 'triangle', 0.28, 0.27);
+    }
+
+    function playFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const times = [0, 0.13, 0.26, 0.4, 0.58, 0.74];
+      notes.forEach((n, idx) => playTone(n, 'triangle', 0.24, times[idx]));
+    }
+
+    /* =========================================================================
+       2. 곤충 탐험대 자격 퀴즈 데이터 (24개 문제 풀에서 매번 무작위 10문제 + 보기 순서 셔플)
+       ========================================================================= */
+    const QUIZ_POOL = [
+      {
+        q: "우리나라에서 가장 큰 하늘소이자 천연기념물 제218호인 멸종위기 1급 곤충은 무엇일까요?",
+        options: ["장수하늘소", "알락하늘소", "유리알락하늘소"],
+        answer: 0,
+        tip: "장수하늘소는 몸길이가 8~11cm나 되는 우리나라 최대의 딱정벌레로, 경기도 광릉숲에 살고 있어요!"
+      },
+      {
+        q: "금자라남생이(남생이잎벌레)의 등딱지는 왜 반짝반짝 금색으로 보일까요?",
+        options: ["등딱지가 진짜 순금으로 되어 있다", "투명한 껍질 층이 빛을 반사하기 때문이다", "꽃에서 금가루를 모아 바르기 때문이다"],
+        answer: 1,
+        tip: "껍질 속 미세한 층에 수분이 차면서 빛을 거울처럼 반사해 황금빛으로 빛나요! 위험하면 색이 변하기도 한답니다."
+      },
+      {
+        q: "물장군은 연못의 무서운 사냥꾼이에요! 물장군은 어떻게 먹이를 먹을까요?",
+        options: ["날카로운 이빨로 씹어 먹는다", "뾰족한 주둥이로 즙을 빨아 먹는다", "통째로 삼킨다"],
+        answer: 1,
+        tip: "물장군은 앞다리로 개구리나 물고기를 꽉 잡은 뒤, 빨대 같은 주둥이를 꽂아 소화액을 넣고 즙을 빨아 먹어요."
+      },
+      {
+        q: "동글동글 똥 경단을 만들어 뒷발로 굴려가는 부지런한 멸종위기 1급 곤충은 누구일까요?",
+        options: ["소똥구리", "물방개", "비단벌레"],
+        answer: 0,
+        tip: "소똥구리는 초원의 청소부예요! 동물의 똥을 둥글게 빚어 땅속에 묻고 그 안에 알을 낳아 애벌레의 먹이로 준답니다."
+      },
+      {
+        q: "신라시대 왕의 말안장 장식에도 쓰였을 만큼 아름다운 무지갯빛 초록 광택을 가진 곤충은?",
+        options: ["두점박이사슴벌레", "비단벌레", "수염풍뎅이"],
+        answer: 1,
+        tip: "비단벌레의 겉날개는 썩어도 영롱한 초록색과 금빛이 사라지지 않아 옛날부터 보석처럼 귀하게 여겼어요."
+      },
+      {
+        q: "수염풍뎅이의 수컷에게는 아주 멋진 특징이 있어요! 무엇이 부채처럼 크게 발달했을까요?",
+        options: ["더듬이", "뒷다리", "꼬리"],
+        answer: 0,
+        tip: "수염풍뎅이 수컷은 7마디로 이루어진 커다란 부채 모양의 더듬이를 활짝 펼쳐 암컷의 냄새를 맡아요!"
+      },
+      {
+        q: "두점박이사슴벌레는 왜 '두점박이'라는 이름이 붙었을까요?",
+        options: ["턱에 이빨이 두 개 있어서", "가슴 양옆에 검은 점 두 개가 있어서", "눈이 두 개 있어서"],
+        answer: 1,
+        tip: "황갈색 몸통의 앞가슴등판 양쪽에 까만 점 두 개가 콕 찍혀 있어서 '두점박이사슴벌레'라고 불러요. 제주도에 주로 살아요!"
+      },
+      {
+        q: "물방개가 물속에서 오랫동안 숨을 쉬며 헤엄칠 수 있는 비결은 무엇일까요?",
+        options: ["물고기처럼 아가미가 있다", "날개 밑에 공기 방울을 저장해 둔다", "숨을 안 쉬어도 된다"],
+        answer: 1,
+        tip: "물방개는 엉덩이를 물 위로 내밀어 딱지날개 아래 공간에 공기를 가득 채운 뒤 잠수하는 산소통을 가지고 있어요!"
+      },
+      {
+        q: "높은 산 꼭대기(한라산 백록담 근처) 바위와 풀밭에만 사는 멸종위기 1급 나비는 무엇일까요?",
+        options: ["배추흰나비", "산굴뚝나비", "호랑나비"],
+        answer: 1,
+        tip: "산굴뚝나비는 한라산 해발 1,300m 이상의 고산지대에만 사는 아주 귀한 나비로 천연기념물로도 보호받고 있어요."
+      },
+      {
+        q: "붉은점모시나비의 하얀 반투명 날개에는 어떤 색깔의 예쁜 동그라미 무늬가 있을까요?",
+        options: ["파란색 점무늬", "붉은색 점무늬", "보라색 별무늬"],
+        answer: 1,
+        tip: "기름종이처럼 반투명한 하얀 뒷날개에 선명한 붉은색 동그라미 무늬가 있어서 '붉은점모시나비'라고 불러요!"
+      },
+      {
+        q: "우리나라 잠자리 중에서 가장 작고 귀여운 멸종위기 2급 잠자리는 무엇일까요?",
+        options: ["꼬마잠자리", "왕잠자리", "장수잠자리"],
+        answer: 0,
+        tip: "꼬마잠자리는 몸길이가 약 1.7~2cm로 10원짜리 동전보다도 작은 세계에서 가장 작은 잠자리 중 하나예요!"
+      },
+      {
+        q: "길앞잡이는 사람이 다가가면 앞으로 조금 날아가다 다시 뒤를 돌아봐요. 왜 별명이 '길앞잡이'일까요?",
+        options: ["길을 안내해 주는 것처럼 앞서 날아가서", "땅굴을 파고 살아서", "밤에만 날아다녀서"],
+        answer: 0,
+        tip: "걸어가는 사람 앞에서 1~2m씩 날아가 앉아 뒤를 돌아보는 모습이 마치 길을 안내하는 것 같아 길앞잡이라고 불려요!"
+      },
+      {
+        q: "물장군은 아빠가 아주 자상하기로 유명해요! 아빠 물장군은 알 덩어리를 어떻게 돌볼까요?",
+        options: ["알에 물을 뿌려 마르지 않게 지키고 천적을 쫓아낸다", "땅속 깊이 파묻어 둔다", "다른 물고기에게 맡긴다"],
+        answer: 0,
+        tip: "아빠 물장군은 물 밖 풀줄기에 낳은 알이 마르지 않도록 계속 올라와 물을 뿌려주고 천적으로부터 지켜준답니다!"
+      },
+      {
+        q: "쌍꼬리부전나비 애벌레는 숲속에서 어떤 곤충의 보살핌을 받으며 함께 살까요?",
+        options: ["개미", "무당벌레", "사마귀"],
+        answer: 0,
+        tip: "쌍꼬리부전나비 애벌레는 달콤한 꿀물을 내어주고, 개미들은 천적으로부터 애벌레를 지켜주는 멋진 공생 관계예요!"
+      },
+      {
+        q: "고려집게벌레의 엉덩이 끝에는 무엇이 멋지게 달려 있을까요?",
+        options: ["크고 튼튼한 집게", "길쭉한 대롱", "반짝이는 전구"],
+        answer: 0,
+        tip: "고려집게벌레는 엉덩이 끝에 커다란 집게를 가지고 있으며, 엄마가 알과 새끼를 정성껏 돌보는 곤충이에요!"
+      },
+      {
+        q: "날개 앞쪽에 거북이 등껍질 무늬처럼 짙은 갈색 점 3개가 나란히 찍힌 멸종위기 2급 잠자리는?",
+        options: ["대모잠자리", "고추잠자리", "밀잠자리"],
+        answer: 0,
+        tip: "대모잠자리는 날개에 갈색 반점 3쌍이 있어서 거북이 등껍질(대모) 무늬와 닮았다고 해 붙여진 이름이에요!"
+      },
+      {
+        q: "왕은점표범나비 애벌레가 가장 좋아하는 먹이 식물은 무엇일까요?",
+        options: ["제비꽃 잎", "소나무 잎", "선인장"],
+        answer: 0,
+        tip: "왕은점표범나비 애벌레는 봄에 피는 보랏빛 제비꽃 잎을 먹고 자라며, 날개 뒷면에는 은빛 점이 반짝여요!"
+      },
+      {
+        q: "허리가 조롱박처럼 잘록하고 초록빛·금빛 금속 광택이 나는 우리나라 고유종 딱정벌레는?",
+        options: ["멋조롱박딱정벌레", "무당벌레", "소금쟁이"],
+        answer: 0,
+        tip: "멋조롱박딱정벌레는 우리나라 태백산맥 등 깊은 산에만 사는 고유종으로 영롱한 금속 광택이 일품이에요!"
+      },
+      {
+        q: "복슬복슬한 황금빛 털옷을 입고 야생화의 꽃가루를 옮겨주는 우리나라 고유종 뒤영벌은?",
+        options: ["참호박뒤영벌", "말벌", "왕개미"],
+        answer: 0,
+        tip: "참호박뒤영벌은 우리나라에만 사는 고유종 뒤영벌로, 산속 야생화들의 열매를 맺게 도와주는 고마운 친구예요!"
+      },
+      {
+        q: "바닷가 하얀 모래사장 색깔과 똑같은 보호색을 띠고 등에 닻 모양 무늬가 있는 곤충은?",
+        options: ["닻무늬길앞잡이", "장수풍뎅이", "물방개"],
+        answer: 0,
+        tip: "닻무늬길앞잡이는 깨끗한 백사장 모래와 색깔이 똑같아서 가만히 있으면 찾기가 아주 어려운 위장술의 달인이에요!"
+      },
+      {
+        q: "오래된 참나무나 느티나무의 구멍(수동) 속에서 자라며 보라빛 호랑이 무늬가 있는 곤충은?",
+        options: ["큰자색호랑꽃무지", "배추흰나비", "방아깨비"],
+        answer: 0,
+        tip: "큰자색호랑꽃무지는 오래된 고목의 나무 구멍 속에서 자라기 때문에 늙은 큰 나무를 보호하는 것이 아주 중요해요!"
+      },
+      {
+        q: "날개가 아주 짧고 몸통이 통통하며 가슴등판에 굵은 주름 무늬가 있는 멸종위기 2급 메뚜기는?",
+        options: ["뚱보주름메뚜기", "여치", "귀뚜라미"],
+        answer: 0,
+        tip: "뚱보주름메뚜기는 날개가 짧아 날지는 못하지만 튼튼한 뒷다리로 풀밭을 폴짝폴짝 힘차게 뛰어다녀요!"
+      },
+      {
+        q: "곤충의 몸은 크게 세 부분으로 나누어져 있어요! 무엇일까요?",
+        options: ["머리 · 가슴 · 배", "머리 · 팔 · 꼬리", "얼굴 · 등 · 날개"],
+        answer: 0,
+        tip: "모든 곤충은 머리·가슴·배 세 부분으로 이루어져 있고, 가슴에 다리 6개가 달려 있답니다!"
+      },
+      {
+        q: "멸종위기 곤충들이 다시 늘어나려면 우리가 어떻게 해야 할까요?",
+        options: ["숲과 맑은 하천, 습지 서식지를 아끼고 보호한다", "모든 풀밭에 농약을 많이 뿌린다", "숲속의 오래된 나무를 모두 베어낸다"],
+        answer: 0,
+        tip: "곤충들은 각자 좋아하는 나무와 풀, 맑은 물이 있어야 살 수 있어요. 서식지를 지키는 것이 가장 중요해요!"
+      }
+    ];
+
+    /* =========================================================================
+       3. 고해상도 3D 입체 생태 곤충 일러스트 생성기 (SVG)
+          환경부 지정 멸종위기 야생생물 곤충류 29종 + 보너스 탐험 곤충 2종 = 31종
+       ========================================================================= */
+    function getInsectSVG(id) {
+      switch (id) {
+        /* ---------------- [스테이지 1 : 멸종위기 야생생물 Ⅰ급 8종] ---------------- */
+        case 'jangsu': // 1. 장수하늘소 (3D 입체 광택 + 황갈색 융털 반점 + 마디 더듬이)
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_jangsu_shell" cx="35%" cy="32%" r="70%">
+                <stop offset="0%" stop-color="#8d6e63"/><stop offset="35%" stop-color="#4e342e"/><stop offset="78%" stop-color="#26140f"/><stop offset="100%" stop-color="#120906"/>
+              </radialGradient>
+              <radialGradient id="g_jangsu_thorax" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#4a2c24"/><stop offset="65%" stop-color="#22120e"/><stop offset="100%" stop-color="#110806"/>
+              </radialGradient>
+            </defs>
+            <path d="M52,32 C30,10 15,28 12,68" fill="none" stroke="#1f110d" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 1.2"/>
+            <path d="M68,32 C90,10 105,28 108,68" fill="none" stroke="#1f110d" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 1.2"/>
+            <path d="M46,45 L26,34 L18,42 L15,40 M44,62 L22,64 L16,74 L13,73 M47,78 L28,94 L24,106 L21,106" fill="none" stroke="#24140f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M74,45 L94,34 L102,42 L105,40 M76,62 L98,64 L104,74 L107,73 M73,78 L92,94 L96,106 L99,106" fill="none" stroke="#24140f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M44,54 C42,84 48,105 60,108 C72,105 78,84 76,54 Z" fill="url(#g_jangsu_shell)" stroke="#140b08" stroke-width="1.4"/>
+            <line x1="60" y1="54" x2="60" y2="108" stroke="#120906" stroke-width="1.6"/>
+            <polygon points="56,54 64,54 60,60" fill="#d7a86e"/>
+            <path d="M44,36 L39,41 L43,45 L39,50 L45,54 L75,54 L81,50 L77,45 L81,41 L76,36 Z" fill="url(#g_jangsu_thorax)" stroke="#120906" stroke-width="1.4"/>
+            <ellipse cx="50" cy="43" rx="3.2" ry="2.2" fill="#cfa063" opacity="0.9"/>
+            <ellipse cx="70" cy="43" rx="3.2" ry="2.2" fill="#cfa063" opacity="0.9"/>
+            <ellipse cx="51" cy="49" rx="2.5" ry="1.8" fill="#cfa063" opacity="0.8"/>
+            <ellipse cx="69" cy="49" rx="2.5" ry="1.8" fill="#cfa063" opacity="0.8"/>
+            <rect x="50" y="26" width="20" height="11" rx="4" fill="#1d0f0b"/>
+            <path d="M53,27 C49,16 55,13 58,21" fill="none" stroke="#140a07" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M67,27 C71,16 65,13 62,21" fill="none" stroke="#140a07" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M49,60 C47,76 50,92 54,100" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.28"/>
+            <path d="M66,62 C68,75 66,88 64,95" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.14"/>
+          </svg>`;
+
+        case 'sangulttuk': // 2. 산굴뚝나비 (3D 날개 음영 + 흰 눈알무늬)
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_sangul" cx="42%" cy="38%" r="62%">
+                <stop offset="0%" stop-color="#6d4c41"/><stop offset="65%" stop-color="#33221d"/><stop offset="100%" stop-color="#170e0b"/>
+              </radialGradient>
+            </defs>
+            <path d="M58,62 C32,58 18,75 24,95 C30,108 50,102 58,82 Z" fill="url(#g_sangul)" stroke="#d7ccc8" stroke-width="1.5"/>
+            <path d="M62,62 C88,58 102,75 96,95 C90,108 70,102 62,82 Z" fill="url(#g_sangul)" stroke="#d7ccc8" stroke-width="1.5"/>
+            <path d="M29,82 Q42,76 52,85" fill="none" stroke="#efebe9" stroke-width="4" opacity="0.78" stroke-linecap="round"/>
+            <path d="M91,82 Q78,76 68,85" fill="none" stroke="#efebe9" stroke-width="4" opacity="0.78" stroke-linecap="round"/>
+            <path d="M58,56 C32,25 10,30 14,56 C17,72 42,70 58,64 Z" fill="url(#g_sangul)" stroke="#e0e0e0" stroke-width="1.5"/>
+            <path d="M62,56 C88,25 110,30 106,56 C103,72 78,70 62,64 Z" fill="url(#g_sangul)" stroke="#e0e0e0" stroke-width="1.5"/>
+            <ellipse cx="30" cy="46" rx="7" ry="11" fill="#f5f5f5" opacity="0.9" transform="rotate(-20 30 46)"/>
+            <circle cx="29" cy="44" r="4.2" fill="#111"/>
+            <circle cx="28" cy="43" r="1.4" fill="#fff"/>
+            <ellipse cx="90" cy="46" rx="7" ry="11" fill="#f5f5f5" opacity="0.9" transform="rotate(20 90 46)"/>
+            <circle cx="91" cy="44" r="4.2" fill="#111"/>
+            <circle cx="92" cy="43" r="1.4" fill="#fff"/>
+            <ellipse cx="60" cy="64" rx="4.2" ry="18" fill="#1c1310"/>
+            <path d="M58,47 Q50,32 46,30 M62,47 Q70,32 74,30" fill="none" stroke="#1c1310" stroke-width="1.8"/>
+          </svg>`;
+
+        case 'redmosi': // 3. 붉은점모시나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_mosi" cx="45%" cy="40%" r="60%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/><stop offset="80%" stop-color="#f3efe0" stop-opacity="0.88"/><stop offset="100%" stop-color="#d7d2c2" stop-opacity="0.85"/>
+              </radialGradient>
+            </defs>
+            <path d="M58,62 C30,60 18,78 26,96 C34,108 52,98 58,82 Z" fill="url(#g_mosi)" stroke="#616161" stroke-width="1.5"/>
+            <path d="M62,62 C90,60 102,78 94,96 C86,108 68,98 62,82 Z" fill="url(#g_mosi)" stroke="#616161" stroke-width="1.5"/>
+            <path d="M58,56 C30,22 10,32 15,56 C19,70 44,68 58,64 Z" fill="url(#g_mosi)" stroke="#424242" stroke-width="1.5"/>
+            <path d="M62,56 C90,22 110,32 105,56 C101,70 76,68 62,64 Z" fill="url(#g_mosi)" stroke="#424242" stroke-width="1.5"/>
+            <circle cx="38" cy="46" r="3.5" fill="#333"/><circle cx="46" cy="52" r="3" fill="#333"/>
+            <circle cx="82" cy="46" r="3.5" fill="#333"/><circle cx="74" cy="52" r="3" fill="#333"/>
+            <circle cx="36" cy="76" r="5.5" fill="#d32f2f" stroke="#212121" stroke-width="1.5"/><circle cx="36" cy="76" r="1.6" fill="#fff"/>
+            <circle cx="43" cy="89" r="4.8" fill="#d32f2f" stroke="#212121" stroke-width="1.5"/>
+            <circle cx="84" cy="76" r="5.5" fill="#d32f2f" stroke="#212121" stroke-width="1.5"/><circle cx="84" cy="76" r="1.6" fill="#fff"/>
+            <circle cx="77" cy="89" r="4.8" fill="#d32f2f" stroke="#212121" stroke-width="1.5"/>
+            <ellipse cx="60" cy="64" rx="4.5" ry="18" fill="#263238"/>
+            <path d="M58,47 Q51,33 47,31 M62,47 Q69,33 73,31" fill="none" stroke="#263238" stroke-width="1.8"/>
+          </svg>`;
+
+        case 'sangje': // 4. 상제나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C28,60 18,80 28,98 C38,108 54,96 58,82 Z" fill="#fafafa" stroke="#212121" stroke-width="2"/>
+            <path d="M62,62 C92,60 102,80 92,98 C82,108 66,96 62,82 Z" fill="#fafafa" stroke="#212121" stroke-width="2"/>
+            <path d="M58,56 C28,20 8,30 14,56 C18,70 44,68 58,64 Z" fill="#ffffff" stroke="#212121" stroke-width="2"/>
+            <path d="M62,56 C92,20 112,30 106,56 C102,70 76,68 62,64 Z" fill="#ffffff" stroke="#212121" stroke-width="2"/>
+            <path d="M58,56 L22,36 M58,58 L16,48 M58,60 L20,60 M58,66 L26,82 M58,72 L34,96" stroke="#111" stroke-width="1.8"/>
+            <path d="M62,56 L98,36 M62,58 L104,48 M62,60 L100,60 M62,66 L94,82 M62,72 L86,96" stroke="#111" stroke-width="1.8"/>
+            <ellipse cx="60" cy="64" rx="4" ry="19" fill="#1a1a1a"/>
+            <path d="M58,46 Q50,31 46,30 M62,46 Q70,31 74,30" fill="none" stroke="#111" stroke-width="2"/>
+          </svg>`;
+
+        case 'suyeom': // 5. 수염풍뎅이
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_suyeom" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#8d6e63"/><stop offset="65%" stop-color="#5d4037"/><stop offset="100%" stop-color="#321e18"/>
+              </radialGradient>
+            </defs>
+            <path d="M44,48 L26,38 L22,46 M42,66 L22,68 L18,78 M46,84 L28,98 L26,108" fill="none" stroke="#4e342e" stroke-width="3" stroke-linecap="round"/>
+            <path d="M76,48 L94,38 L98,46 M78,66 L98,68 L102,78 M74,84 L92,98 L94,108" fill="none" stroke="#4e342e" stroke-width="3" stroke-linecap="round"/>
+            <path d="M52,32 L34,16 L40,12 L54,30 M34,16 L30,22 L52,32 M30,22 L28,28 L52,33" fill="#d7a86e" stroke="#4e342e" stroke-width="1.3"/>
+            <path d="M68,32 L86,16 L80,12 L66,30 M86,16 L90,22 L68,32 M90,22 L92,28 L68,33" fill="#d7a86e" stroke="#4e342e" stroke-width="1.3"/>
+            <ellipse cx="60" cy="74" rx="20" ry="28" fill="url(#g_suyeom)" stroke="#3e2723" stroke-width="2"/>
+            <line x1="60" y1="48" x2="60" y2="102" stroke="#3e2723" stroke-width="1.5"/>
+            <path d="M48,54 Q46,74 50,96 M54,50 Q53,74 55,99 M66,50 Q67,74 65,99 M72,54 Q74,74 70,96" fill="none" stroke="#f5f5dc" stroke-width="2.5" stroke-dasharray="6 3"/>
+            <path d="M43,48 C44,35 76,35 77,48 Z" fill="#5d4037" stroke="#3e2723" stroke-width="1.8"/>
+            <rect x="51" y="29" width="18" height="9" rx="4" fill="#4e342e"/>
+            <ellipse cx="52" cy="68" rx="2.5" ry="12" fill="#fff" opacity="0.22"/>
+          </svg>`;
+
+        case 'bidan': // 6. 비단벌레
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="g_bidan" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#69f0ae"/><stop offset="35%" stop-color="#00bfa5"/><stop offset="70%" stop-color="#ffd600"/><stop offset="100%" stop-color="#00695c"/>
+              </linearGradient>
+            </defs>
+            <path d="M46,45 L30,36 M44,64 L26,68 M47,82 L32,96" stroke="#00897b" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M74,45 L90,36 M76,64 L94,68 M73,82 L88,96" stroke="#00897b" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M54,28 Q44,16 36,18 M66,28 Q76,16 84,18" fill="none" stroke="#00695c" stroke-width="2"/>
+            <path d="M46,48 C43,74 49,102 60,108 C71,102 77,74 74,48 Z" fill="url(#g_bidan)" stroke="#004d40" stroke-width="1.8"/>
+            <path d="M52,52 C50,74 53,94 57,102" fill="none" stroke="#ff5252" stroke-width="3" opacity="0.85"/>
+            <path d="M68,52 C70,74 67,94 63,102" fill="none" stroke="#ff5252" stroke-width="3" opacity="0.85"/>
+            <line x1="60" y1="48" x2="60" y2="108" stroke="#004d40" stroke-width="1.3"/>
+            <path d="M47,48 L50,33 L70,33 L73,48 Z" fill="#00c853" stroke="#004d40" stroke-width="1.6"/>
+            <circle cx="60" cy="29" r="6" fill="#00bfa5"/>
+            <ellipse cx="54" cy="68" rx="3" ry="16" fill="#fff" opacity="0.55"/>
+          </svg>`;
+
+        case 'dujeom': // 7. 두점박이사슴벌레
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_dujeom" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#f6c25b"/><stop offset="65%" stop-color="#d99b38"/><stop offset="100%" stop-color="#8c5811"/>
+              </radialGradient>
+            </defs>
+            <path d="M44,50 L26,40 L22,48 M43,66 L24,68 L20,78 M47,82 L30,96 L28,106" fill="none" stroke="#5d4037" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M76,50 L94,40 L98,48 M77,66 L96,68 L100,78 M73,82 L90,96 L92,106" fill="none" stroke="#5d4037" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M52,32 C44,18 48,10 56,12 L53,18 L57,21" fill="none" stroke="#4e342e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M68,32 C76,18 72,10 64,12 L67,18 L63,21" fill="none" stroke="#4e342e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M45,56 C44,82 49,102 60,104 C71,102 76,82 75,56 Z" fill="url(#g_dujeom)" stroke="#5d4037" stroke-width="1.8"/>
+            <line x1="60" y1="56" x2="60" y2="104" stroke="#4e342e" stroke-width="1.5"/>
+            <rect x="43" y="40" width="34" height="16" rx="5" fill="#e5a93c" stroke="#5d4037" stroke-width="1.8"/>
+            <circle cx="50" cy="48" r="2.8" fill="#1a1a1a"/>
+            <circle cx="70" cy="48" r="2.8" fill="#1a1a1a"/>
+            <rect x="47" y="30" width="26" height="10" rx="3" fill="#c68425" stroke="#4e342e" stroke-width="1.5"/>
+            <ellipse cx="52" cy="72" rx="2.5" ry="13" fill="#fff" opacity="0.3"/>
+          </svg>`;
+
+        case 'sottong': // 8. 소똥구리
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_dung" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#8d6e63"/><stop offset="65%" stop-color="#5d4037"/><stop offset="100%" stop-color="#2b1b17"/>
+              </radialGradient>
+              <radialGradient id="g_sottong" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#484848"/><stop offset="60%" stop-color="#212121"/><stop offset="100%" stop-color="#050505"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="84" r="21" fill="url(#g_dung)" stroke="#3e2723" stroke-width="2"/>
+            <circle cx="53" cy="79" r="3" fill="#3e2723"/>
+            <circle cx="66" cy="87" r="4" fill="#3e2723"/>
+            <circle cx="58" cy="92" r="2.5" fill="#8d6e63"/>
+            <ellipse cx="60" cy="46" rx="17" ry="18" fill="url(#g_sottong)" stroke="#000" stroke-width="1.8"/>
+            <path d="M44,44 Q60,40 76,44" fill="none" stroke="#424242" stroke-width="1.5"/>
+            <path d="M50,30 Q60,22 70,30 Z" fill="#111"/>
+            <path d="M45,38 L30,30 L27,36 M75,38 L90,30 L93,36" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M44,54 L38,74 M76,54 L82,74" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="55" cy="48" rx="3" ry="7" fill="#fff" opacity="0.28"/>
+          </svg>`;
+
+        /* ---------------- [스테이지 2 : 멸종위기 야생생물 Ⅱ급 10종] ---------------- */
+        case 'muljanggun': // 9. 물장군
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_muljang" cx="40%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#a1887f"/><stop offset="60%" stop-color="#6d4c41"/><stop offset="100%" stop-color="#3e2723"/>
+              </radialGradient>
+            </defs>
+            <path d="M48,34 C32,22 34,12 48,18" fill="none" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+            <path d="M72,34 C88,22 86,12 72,18" fill="none" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>
+            <path d="M42,56 L22,64 L16,74 M44,74 L24,88 L20,100" fill="none" stroke="#6d4c41" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M78,56 L98,64 L104,74 M76,74 L96,88 L100,100" fill="none" stroke="#6d4c41" stroke-width="3.5" stroke-linecap="round"/>
+            <ellipse cx="60" cy="66" rx="23" ry="34" fill="url(#g_muljang)" stroke="#3e2723" stroke-width="2"/>
+            <path d="M40,56 L80,56 M60,56 L60,98" stroke="#4e342e" stroke-width="1.5"/>
+            <path d="M43,44 L77,44 L72,56 L48,56 Z" fill="#6d4c41" stroke="#3e2723" stroke-width="1.5"/>
+            <polygon points="60,26 49,43 71,43" fill="#5d4037"/>
+            <circle cx="51" cy="36" r="3" fill="#111"/>
+            <circle cx="69" cy="36" r="3" fill="#111"/>
+          </svg>`;
+
+        case 'mulbanggae': // 10. 물방개
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_mulbang" cx="38%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#556b2f"/><stop offset="60%" stop-color="#2e3b1f"/><stop offset="100%" stop-color="#141c0d"/>
+              </radialGradient>
+            </defs>
+            <path d="M44,52 L26,44 M42,68 L22,74 M46,84 L24,98 L16,104" fill="none" stroke="#4e342e" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M76,52 L94,44 M78,68 L98,74 M74,84 L96,98 L104,104" fill="none" stroke="#4e342e" stroke-width="3.2" stroke-linecap="round"/>
+            <ellipse cx="60" cy="64" rx="23" ry="34" fill="#fdd835" stroke="#33691e" stroke-width="2"/>
+            <ellipse cx="60" cy="65" rx="19" ry="30" fill="url(#g_mulbang)"/>
+            <path d="M41,50 Q60,46 79,50" fill="none" stroke="#fdd835" stroke-width="2.2"/>
+            <line x1="60" y1="49" x2="60" y2="95" stroke="#1b2411" stroke-width="1.4"/>
+            <ellipse cx="52" cy="64" rx="3.8" ry="15" fill="#ffffff" opacity="0.38"/>
+            <circle cx="53" cy="38" r="2.2" fill="#111"/>
+            <circle cx="67" cy="38" r="2.2" fill="#111"/>
+          </svg>`;
+
+        case 'aegippul': // 11. 애기뿔소똥구리
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M44,48 L28,38 M42,66 L24,68 M46,82 L30,96" stroke="#1a1a1a" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M76,48 L92,38 M78,66 L96,68 M74,82 L90,96" stroke="#1a1a1a" stroke-width="3.2" stroke-linecap="round"/>
+            <ellipse cx="60" cy="68" rx="22" ry="26" fill="#212121" stroke="#000" stroke-width="2"/>
+            <path d="M44,58 L44,86 M52,56 L52,90 M60,55 L60,92 M68,56 L68,90 M76,58 L76,86" stroke="#383838" stroke-width="1.3"/>
+            <path d="M40,56 C40,40 80,40 80,56 Z" fill="#181818" stroke="#000" stroke-width="1.8"/>
+            <ellipse cx="60" cy="38" rx="12" ry="7" fill="#111"/>
+            <path d="M60,38 L60,21" stroke="#000" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="52" cy="48" rx="4" ry="2.5" fill="#fff" opacity="0.32"/>
+          </svg>`;
+
+        case 'meotjorong': // 12. 멋조롱박딱정벌레
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="g_meot" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#7cb342"/><stop offset="50%" stop-color="#cddc39"/><stop offset="100%" stop-color="#1b5e20"/>
+              </linearGradient>
+            </defs>
+            <path d="M48,46 L30,36 L26,44 M48,64 L26,68 L22,78 M46,82 L28,98 L24,108" fill="none" stroke="#1b5e20" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M72,46 L90,36 L94,44 M72,64 L94,68 L98,78 M74,82 L92,98 L96,108" fill="none" stroke="#1b5e20" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M54,28 L42,14 M66,28 L78,14" stroke="#1b5e20" stroke-width="2"/>
+            <ellipse cx="60" cy="80" rx="19" ry="25" fill="url(#g_meot)" stroke="#1b5e20" stroke-width="1.8"/>
+            <line x1="60" y1="56" x2="60" y2="105" stroke="#1b5e20" stroke-width="1.4"/>
+            <path d="M50,38 C47,46 50,55 54,56 L66,56 C70,55 73,46 70,38 Z" fill="#2e7d32" stroke="#1b5e20" stroke-width="1.6"/>
+            <circle cx="60" cy="31" r="6" fill="#388e3c"/>
+            <ellipse cx="53" cy="76" rx="3.2" ry="13" fill="#fff" opacity="0.45"/>
+          </svg>`;
+
+        case 'hongjeom': // 13. 홍점알락나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C30,60 20,80 28,98 C38,108 54,96 58,82 Z" fill="#1c252c" stroke="#cfd8dc" stroke-width="1.5"/>
+            <path d="M62,62 C90,60 100,80 92,98 C82,108 66,96 62,82 Z" fill="#1c252c" stroke="#cfd8dc" stroke-width="1.5"/>
+            <circle cx="34" cy="88" r="3.5" fill="#ff5252"/><circle cx="42" cy="94" r="3.5" fill="#ff5252"/>
+            <circle cx="86" cy="88" r="3.5" fill="#ff5252"/><circle cx="78" cy="94" r="3.5" fill="#ff5252"/>
+            <path d="M58,56 C28,22 10,32 15,56 C20,70 44,68 58,64 Z" fill="#1c252c" stroke="#cfd8dc" stroke-width="1.5"/>
+            <path d="M62,56 C92,22 110,32 105,56 C100,70 76,68 62,64 Z" fill="#1c252c" stroke="#cfd8dc" stroke-width="1.5"/>
+            <circle cx="34" cy="44" r="3.5" fill="#fff"/><circle cx="44" cy="50" r="3" fill="#fff"/><circle cx="26" cy="52" r="3" fill="#fff"/>
+            <circle cx="86" cy="44" r="3.5" fill="#fff"/><circle cx="76" cy="50" r="3" fill="#fff"/><circle cx="94" cy="52" r="3" fill="#fff"/>
+            <ellipse cx="60" cy="64" rx="4" ry="18" fill="#111"/>
+          </svg>`;
+
+        case 'ssangkkori': // 14. 쌍꼬리부전나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C34,62 24,78 30,94 L24,106 L34,98 L36,108 L44,96 C52,92 56,84 58,80 Z" fill="#6d4c41" stroke="#3e2723" stroke-width="1.4"/>
+            <path d="M62,62 C86,62 96,78 90,94 L96,106 L86,98 L84,108 L76,96 C68,92 64,84 62,80 Z" fill="#6d4c41" stroke="#3e2723" stroke-width="1.4"/>
+            <circle cx="38" cy="86" r="5" fill="#ff9800"/>
+            <circle cx="82" cy="86" r="5" fill="#ff9800"/>
+            <path d="M58,56 C34,26 16,36 22,58 C26,68 46,66 58,62 Z" fill="#5d4037" stroke="#3e2723" stroke-width="1.4"/>
+            <path d="M62,56 C86,26 104,36 98,58 C94,68 74,66 62,62 Z" fill="#5d4037" stroke="#3e2723" stroke-width="1.4"/>
+            <ellipse cx="36" cy="48" rx="8" ry="5" fill="#4fc3f7" opacity="0.8"/>
+            <ellipse cx="84" cy="48" rx="8" ry="5" fill="#4fc3f7" opacity="0.8"/>
+            <ellipse cx="60" cy="64" rx="3.5" ry="16" fill="#261612"/>
+          </svg>`;
+
+        case 'gipeunsan': // 15. 깊은산부전나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C32,62 24,80 32,96 C40,104 54,94 58,82 Z" fill="#c5e1a5" stroke="#ff7043" stroke-width="3"/>
+            <path d="M62,62 C88,62 96,80 88,96 C80,104 66,94 62,82 Z" fill="#c5e1a5" stroke="#ff7043" stroke-width="3"/>
+            <path d="M58,56 C32,26 16,36 20,58 C24,68 46,66 58,62 Z" fill="#aed581" stroke="#ff7043" stroke-width="3"/>
+            <path d="M62,56 C88,26 104,36 100,58 C96,68 74,66 62,62 Z" fill="#aed581" stroke="#ff7043" stroke-width="3"/>
+            <circle cx="38" cy="88" r="3" fill="#212121"/>
+            <circle cx="82" cy="88" r="3" fill="#212121"/>
+            <ellipse cx="60" cy="64" rx="3.5" ry="16" fill="#4e342e"/>
+          </svg>`;
+
+        case 'wangeunjeom': // 16. 왕은점표범나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C28,60 18,80 28,98 C38,108 54,96 58,82 Z" fill="#ff8f00" stroke="#3e2723" stroke-width="1.6"/>
+            <path d="M62,62 C92,60 102,80 92,98 C82,108 66,96 62,82 Z" fill="#ff8f00" stroke="#3e2723" stroke-width="1.6"/>
+            <path d="M58,56 C28,22 10,32 15,56 C20,70 44,68 58,64 Z" fill="#ffa000" stroke="#3e2723" stroke-width="1.6"/>
+            <path d="M62,56 C92,22 110,32 105,56 C100,70 76,68 62,64 Z" fill="#ffa000" stroke="#3e2723" stroke-width="1.6"/>
+            <circle cx="32" cy="44" r="3" fill="#212121"/><circle cx="42" cy="52" r="2.8" fill="#212121"/>
+            <circle cx="88" cy="44" r="3" fill="#212121"/><circle cx="78" cy="52" r="2.8" fill="#212121"/>
+            <circle cx="36" cy="82" r="3.5" fill="#eceff1" stroke="#212121" stroke-width="1"/>
+            <circle cx="84" cy="82" r="3.5" fill="#eceff1" stroke="#212121" stroke-width="1"/>
+            <ellipse cx="60" cy="64" rx="4" ry="18" fill="#3e2723"/>
+          </svg>`;
+
+        case 'keunjuhong': // 17. 큰주홍부전나비
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M58,62 C32,62 22,80 30,96 C38,104 54,94 58,82 Z" fill="#ff5722" stroke="#212121" stroke-width="2.5"/>
+            <path d="M62,62 C88,62 98,80 90,96 C82,104 66,94 62,82 Z" fill="#ff5722" stroke="#212121" stroke-width="2.5"/>
+            <path d="M58,56 C32,26 14,36 18,58 C22,68 46,66 58,62 Z" fill="#ff7043" stroke="#212121" stroke-width="2.5"/>
+            <path d="M62,56 C88,26 106,36 102,58 C98,68 74,66 62,62 Z" fill="#ff7043" stroke="#212121" stroke-width="2.5"/>
+            <circle cx="38" cy="48" r="2.6" fill="#111"/><circle cx="82" cy="48" r="2.6" fill="#111"/>
+            <ellipse cx="60" cy="64" rx="3.8" ry="17" fill="#1a1a1a"/>
+          </svg>`;
+
+        case 'noranjansan': // 18. 노란잔산잠자리
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <ellipse cx="32" cy="44" rx="26" ry="6" fill="rgba(224,247,250,0.78)" stroke="#607d8b" stroke-width="1.2" transform="rotate(-12 32 44)"/>
+            <ellipse cx="88" cy="44" rx="26" ry="6" fill="rgba(224,247,250,0.78)" stroke="#607d8b" stroke-width="1.2" transform="rotate(12 88 44)"/>
+            <ellipse cx="34" cy="56" rx="24" ry="6" fill="rgba(224,247,250,0.78)" stroke="#607d8b" stroke-width="1.2" transform="rotate(8 34 56)"/>
+            <ellipse cx="86" cy="56" rx="24" ry="6" fill="rgba(224,247,250,0.78)" stroke="#607d8b" stroke-width="1.2" transform="rotate(-8 86 56)"/>
+            <rect x="57" y="54" width="6" height="54" rx="3" fill="#1a1a1a"/>
+            <line x1="57" y1="64" x2="63" y2="64" stroke="#ffeb3b" stroke-width="2.5"/>
+            <line x1="57" y1="74" x2="63" y2="74" stroke="#ffeb3b" stroke-width="2.5"/>
+            <line x1="57" y1="84" x2="63" y2="84" stroke="#ffeb3b" stroke-width="2.5"/>
+            <line x1="57" y1="94" x2="63" y2="94" stroke="#ffeb3b" stroke-width="2.5"/>
+            <ellipse cx="60" cy="45" rx="7" ry="10" fill="#212121"/>
+            <path d="M55,40 L65,50 M65,40 L55,50" stroke="#ffeb3b" stroke-width="2"/>
+            <circle cx="56" cy="33" r="5" fill="#64dd17"/><circle cx="64" cy="33" r="5" fill="#64dd17"/>
+          </svg>`;
+
+        /* ---------------- [스테이지 3 : 멸종위기 야생생물 Ⅱ급 11종] ---------------- */
+        case 'daemo': // 19. 대모잠자리
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <ellipse cx="32" cy="44" rx="26" ry="6.5" fill="rgba(255,248,225,0.82)" stroke="#5d4037" stroke-width="1.2" transform="rotate(-10 32 44)"/>
+            <ellipse cx="88" cy="44" rx="26" ry="6.5" fill="rgba(255,248,225,0.82)" stroke="#5d4037" stroke-width="1.2" transform="rotate(10 88 44)"/>
+            <ellipse cx="34" cy="56" rx="24" ry="6.5" fill="rgba(255,248,225,0.82)" stroke="#5d4037" stroke-width="1.2" transform="rotate(8 34 56)"/>
+            <ellipse cx="86" cy="56" rx="24" ry="6.5" fill="rgba(255,248,225,0.82)" stroke="#5d4037" stroke-width="1.2" transform="rotate(-8 86 56)"/>
+            <circle cx="14" cy="40" r="4" fill="#4e342e"/><circle cx="32" cy="44" r="3.5" fill="#4e342e"/>
+            <circle cx="106" cy="40" r="4" fill="#4e342e"/><circle cx="88" cy="44" r="3.5" fill="#4e342e"/>
+            <rect x="56.5" y="54" width="7" height="48" rx="3.5" fill="#8d6e63" stroke="#3e2723" stroke-width="1.2"/>
+            <ellipse cx="60" cy="45" rx="7.5" ry="10" fill="#6d4c41"/>
+            <circle cx="56" cy="33" r="5" fill="#4e342e"/><circle cx="64" cy="33" r="5" fill="#4e342e"/>
+          </svg>`;
+
+        case 'kkoma': // 20. 꼬마잠자리
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <ellipse cx="36" cy="48" rx="21" ry="5.5" fill="rgba(255,235,238,0.86)" stroke="#78909c" stroke-width="1.2" transform="rotate(-10 36 48)"/>
+            <ellipse cx="84" cy="48" rx="21" ry="5.5" fill="rgba(255,235,238,0.86)" stroke="#78909c" stroke-width="1.2" transform="rotate(10 84 48)"/>
+            <ellipse cx="38" cy="58" rx="19" ry="5.5" fill="rgba(255,235,238,0.86)" stroke="#78909c" stroke-width="1.2" transform="rotate(8 38 58)"/>
+            <ellipse cx="82" cy="58" rx="19" ry="5.5" fill="rgba(255,235,238,0.86)" stroke="#78909c" stroke-width="1.2" transform="rotate(-8 82 58)"/>
+            <circle cx="48" cy="52" r="6" fill="#ff9800" opacity="0.65"/>
+            <circle cx="72" cy="52" r="6" fill="#ff9800" opacity="0.65"/>
+            <rect x="57" y="56" width="6" height="36" rx="3" fill="#e53935"/>
+            <ellipse cx="60" cy="47" rx="6" ry="8" fill="#d32f2f"/>
+            <circle cx="56" cy="37" r="4.5" fill="#b71c1c"/><circle cx="64" cy="37" r="4.5" fill="#b71c1c"/>
+          </svg>`;
+
+        case 'datmunui': // 21. 닻무늬길앞잡이
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M48,46 L26,34 L20,44 M48,64 L24,68 L18,80 M48,80 L26,98 L20,110" fill="none" stroke="#5d4037" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M72,46 L94,34 L100,44 M72,64 L96,68 L102,80 M72,80 L94,98 L100,110" fill="none" stroke="#5d4037" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M54,28 L42,12 M66,28 L78,12" stroke="#4e342e" stroke-width="1.8"/>
+            <ellipse cx="60" cy="74" rx="16" ry="25" fill="#fff8e1" stroke="#6d4c41" stroke-width="1.8"/>
+            <path d="M60,52 L60,94 M48,74 Q60,86 72,74 M52,60 L68,60" fill="none" stroke="#6d4c41" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="52" y="38" width="16" height="12" rx="4" fill="#8d6e63"/>
+            <circle cx="52" cy="32" r="4.5" fill="#3e2723"/><circle cx="68" cy="32" r="4.5" fill="#3e2723"/>
+          </svg>`;
+
+        case 'keunjasaek': // 22. 큰자색호랑꽃무지
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <radialGradient id="g_jasaek" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#ba68c8"/><stop offset="55%" stop-color="#7b1fa2"/><stop offset="100%" stop-color="#311b92"/>
+              </radialGradient>
+            </defs>
+            <path d="M44,50 L26,40 M42,68 L22,72 M46,84 L28,98" stroke="#311b92" stroke-width="3" stroke-linecap="round"/>
+            <path d="M76,50 L94,40 M78,68 L98,72 M74,84 L92,98" stroke="#311b92" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="60" cy="70" rx="21" ry="27" fill="url(#g_jasaek)" stroke="#311b92" stroke-width="2"/>
+            <path d="M43,62 Q52,66 60,62 Q68,66 77,62 M42,75 Q52,79 60,75 Q68,79 78,75 M46,87 Q54,90 60,87 Q66,90 74,87" fill="none" stroke="#1a0033" stroke-width="2.5"/>
+            <path d="M46,48 L50,34 L70,34 L74,48 Z" fill="#6a1b9a" stroke="#311b92" stroke-width="1.6"/>
+            <rect x="53" y="27" width="14" height="7" rx="3" fill="#4a148c"/>
+            <ellipse cx="53" cy="66" rx="3" ry="12" fill="#fff" opacity="0.35"/>
+          </svg>`;
+
+        case 'changeon': // 23. 창언조롱박딱정벌레
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="g_changeon" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#5c6bc0"/><stop offset="55%" stop-color="#283593"/><stop offset="100%" stop-color="#0d133d"/>
+              </linearGradient>
+            </defs>
+            <path d="M48,46 L30,36 L26,44 M48,64 L26,68 L22,78 M46,82 L28,98 L24,108" fill="none" stroke="#1a237e" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M72,46 L90,36 L94,44 M72,64 L94,68 L98,78 M74,82 L92,98 L96,108" fill="none" stroke="#1a237e" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M54,28 L42,14 M66,28 L78,14" stroke="#1a237e" stroke-width="2"/>
+            <ellipse cx="60" cy="80" rx="19" ry="25" fill="url(#g_changeon)" stroke="#0d133d" stroke-width="1.8"/>
+            <line x1="60" y1="56" x2="60" y2="105" stroke="#0d133d" stroke-width="1.4"/>
+            <path d="M50,38 C47,46 50,55 54,56 L66,56 C70,55 73,46 70,38 Z" fill="#3949ab" stroke="#0d133d" stroke-width="1.6"/>
+            <circle cx="60" cy="31" r="6" fill="#303f9f"/>
+            <ellipse cx="53" cy="76" rx="3" ry="12" fill="#82b1ff" opacity="0.5"/>
+          </svg>`;
+
+        case 'juhonggil': // 24. 주홍길앞잡이
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M48,46 L26,34 L20,44 M48,64 L24,68 L18,80 M48,80 L26,98 L20,110" fill="none" stroke="#00695c" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M72,46 L94,34 L100,44 M72,64 L96,68 L102,80 M72,80 L94,98 L100,110" fill="none" stroke="#00695c" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M54,28 L42,12 M66,28 L78,12" stroke="#004d40" stroke-width="1.8"/>
+            <ellipse cx="60" cy="74" rx="16" ry="25" fill="#ff5722" stroke="#004d40" stroke-width="1.8"/>
+            <circle cx="52" cy="66" r="2.8" fill="#fff"/><circle cx="68" cy="66" r="2.8" fill="#fff"/>
+            <circle cx="52" cy="82" r="2.8" fill="#fff"/><circle cx="68" cy="82" r="2.8" fill="#fff"/>
+            <rect x="52" y="38" width="16" height="12" rx="4" fill="#00bfa5"/>
+            <circle cx="52" cy="32" r="4.5" fill="#004d40"/><circle cx="68" cy="32" r="4.5" fill="#004d40"/>
+          </svg>`;
+
+        case 'chamhobak': // 25. 참호박뒤영벌
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <ellipse cx="34" cy="54" rx="20" ry="9" fill="rgba(255,255,255,0.8)" stroke="#78909c" stroke-width="1.3" transform="rotate(-22 34 54)"/>
+            <ellipse cx="86" cy="54" rx="20" ry="9" fill="rgba(255,255,255,0.8)" stroke="#78909c" stroke-width="1.3" transform="rotate(22 86 54)"/>
+            <ellipse cx="60" cy="76" rx="20" ry="23" fill="#ffb300" stroke="#3e2723" stroke-width="2"/>
+            <path d="M41,72 Q60,76 79,72 M43,84 Q60,88 77,84" fill="none" stroke="#212121" stroke-width="4.5"/>
+            <circle cx="60" cy="48" r="14" fill="#ffa000" stroke="#3e2723" stroke-width="2"/>
+            <circle cx="60" cy="32" r="8" fill="#212121"/>
+            <path d="M56,26 L48,16 M64,26 L72,16" stroke="#212121" stroke-width="2"/>
+          </svg>`;
+
+        case 'jomdwi': // 26. 좀뒤영벌
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <ellipse cx="35" cy="54" rx="19" ry="8.5" fill="rgba(255,255,255,0.8)" stroke="#78909c" stroke-width="1.3" transform="rotate(-20 35 54)"/>
+            <ellipse cx="85" cy="54" rx="19" ry="8.5" fill="rgba(255,255,255,0.8)" stroke="#78909c" stroke-width="1.3" transform="rotate(20 85 54)"/>
+            <ellipse cx="60" cy="76" rx="18" ry="22" fill="#212121" stroke="#000" stroke-width="2"/>
+            <path d="M43,66 Q60,70 77,66" fill="none" stroke="#ffeb3b" stroke-width="5"/>
+            <path d="M47,89 Q60,95 73,89" fill="none" stroke="#ff7043" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="60" cy="48" r="13" fill="#212121"/>
+            <path d="M49,44 Q60,40 71,44" fill="none" stroke="#ffeb3b" stroke-width="4"/>
+            <circle cx="60" cy="33" r="7.5" fill="#111"/>
+          </svg>`;
+
+        case 'ttungbo': // 27. 뚱보주름메뚜기
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M54,68 L34,36 L24,84" fill="none" stroke="#6d4c41" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M66,68 L86,36 L96,84" fill="none" stroke="#6d4c41" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <ellipse cx="60" cy="70" rx="16" ry="28" fill="#a1887f" stroke="#4e342e" stroke-width="2"/>
+            <path d="M46,64 L74,64 M45,74 L75,74 M47,84 L73,84" stroke="#5d4037" stroke-width="1.8"/>
+            <path d="M46,42 L74,42 L72,58 L48,58 Z" fill="#8d6e63" stroke="#3e2723" stroke-width="1.8"/>
+            <path d="M50,48 L70,48 M50,53 L70,53" stroke="#3e2723" stroke-width="1.5"/>
+            <circle cx="60" cy="34" r="8" fill="#795548"/>
+            <path d="M56,28 L46,16 M64,28 L74,16" stroke="#4e342e" stroke-width="2"/>
+          </svg>`;
+
+        case 'goryeojipge': // 28. 고려집게벌레
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M50,42 L34,36 M50,56 L32,58 M50,70 L34,76" stroke="#4e342e" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M70,42 L86,36 M70,56 L88,58 M70,70 L86,76" stroke="#4e342e" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M55,24 L44,12 M65,24 L76,12" stroke="#3e2723" stroke-width="1.8"/>
+            <rect x="50" y="46" width="20" height="38" rx="7" fill="#5d4037" stroke="#261612" stroke-width="1.8"/>
+            <line x1="50" y1="58" x2="70" y2="58" stroke="#261612" stroke-width="1.4"/>
+            <line x1="50" y1="68" x2="70" y2="68" stroke="#261612" stroke-width="1.4"/>
+            <line x1="50" y1="76" x2="70" y2="76" stroke="#261612" stroke-width="1.4"/>
+            <rect x="52" y="33" width="16" height="14" rx="3" fill="#4e342e"/>
+            <circle cx="60" cy="27" r="6" fill="#3e2723"/>
+            <path d="M54,84 C47,96 50,108 58,110" fill="none" stroke="#3e2723" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M66,84 C73,96 70,108 62,110" fill="none" stroke="#3e2723" stroke-width="3.6" stroke-linecap="round"/>
+          </svg>`;
+
+        case 'baemulbanggae': // 29. 배물방개붙이
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M46,52 L28,46 M44,68 L26,74 M48,84 L30,96" stroke="#5d4037" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M74,52 L92,46 M76,68 L94,74 M72,84 L90,96" stroke="#5d4037" stroke-width="2.6" stroke-linecap="round"/>
+            <ellipse cx="60" cy="66" rx="20" ry="27" fill="#8d6e63" stroke="#3e2723" stroke-width="2"/>
+            <ellipse cx="60" cy="67" rx="16" ry="23" fill="#5d4037"/>
+            <circle cx="53" cy="62" r="2" fill="#3e2723"/><circle cx="67" cy="62" r="2" fill="#3e2723"/>
+            <circle cx="53" cy="74" r="2" fill="#3e2723"/><circle cx="67" cy="74" r="2" fill="#3e2723"/>
+            <ellipse cx="53" cy="64" rx="3" ry="11" fill="#fff" opacity="0.32"/>
+          </svg>`;
+
+        /* ---------------- [명예 탐험가 보너스 도감 2종 (총 31종 완성)] ---------------- */
+        case 'bonus_jangsu': // 30. 장수풍뎅이 (보너스)
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M44,54 L26,44 M42,70 L22,74 M46,86 L28,100" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M76,54 L94,44 M78,70 L98,74 M74,86 L92,100" stroke="#3e2723" stroke-width="3.2" stroke-linecap="round"/>
+            <ellipse cx="60" cy="76" rx="21" ry="26" fill="#4e342e" stroke="#261612" stroke-width="2"/>
+            <line x1="60" y1="52" x2="60" y2="102" stroke="#261612" stroke-width="1.6"/>
+            <path d="M43,54 C43,40 77,40 77,54 Z" fill="#3e2723"/>
+            <path d="M60,44 L60,16 M60,18 L51,11 M60,18 L69,11" fill="none" stroke="#261612" stroke-width="4.5" stroke-linecap="round"/>
+            <ellipse cx="52" cy="72" rx="3.5" ry="13" fill="#fff" opacity="0.28"/>
+          </svg>`;
+
+        default: // 31. 넓적사슴벌레 (보너스)
+          return `<svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+            <path d="M44,54 L26,44 M42,70 L22,74 M46,86 L28,100" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
+            <path d="M76,54 L94,44 M78,70 L98,74 M74,86 L92,100" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
+            <path d="M51,34 C44,18 48,10 56,14 L52,22" fill="none" stroke="#111" stroke-width="3.8" stroke-linecap="round"/>
+            <path d="M69,34 C76,18 72,10 64,14 L68,22" fill="none" stroke="#111" stroke-width="3.8" stroke-linecap="round"/>
+            <rect x="44" y="56" width="32" height="44" rx="12" fill="#212121" stroke="#000" stroke-width="2"/>
+            <line x1="60" y1="56" x2="60" y2="100" stroke="#000" stroke-width="1.6"/>
+            <rect x="43" y="42" width="34" height="14" rx="4" fill="#181818"/>
+            <rect x="46" y="32" width="28" height="10" rx="3" fill="#111"/>
+          </svg>`;
+      }
+    }
+
+    /* =========================================================================
+       4. 멸종위기 야생생물 곤충류 29종 + 보너스 2종 데이터베이스 및 다중 은신 후보 좌표
+          (매 판마다 서로 다른 생태 은신처 spots 중 하나로 무작위 배치됨!)
+       ========================================================================= */
+    const INSECTS_DATA = [
+      // --- STAGE 1: 멸종위기 야생생물 Ⅰ급 8종 (광릉숲 · 한라산 고산 초원 · 강변 모래길) ---
+      {
+        id: 'jangsu', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '장수하늘소',
+        sci: 'Callipogon relictus', habitat: '경기도 광릉숲의 오래된 서어나무와 참나무 숲',
+        food: '참나무 수액과 썩은 나무 속 섬유질',
+        desc: '우리나라에서 가장 큰 딱정벌레예요! 천연기념물 제218호로 지정되어 있으며, 오래되고 울창한 숲에서만 살아가는 숲의 제왕이랍니다.',
+        spots: [
+          { x: 13.5, y: 47, rotate: -14 },
+          { x: 18.5, y: 29, rotate: 16 },
+          { x: 11.2, y: 72, rotate: -8 }
+        ],
+        size: 46
+      },
+      {
+        id: 'sangulttuk', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '산굴뚝나비',
+        sci: 'Hipparchia autonoe', habitat: '제주도 한라산 높은 고산 초원지대',
+        food: '고산 풀밭의 사초류 잎과 야생화 꿀',
+        desc: '한라산의 아주 높은 산꼭대기 근처에서만 사는 귀한 나비예요. 바위와 풀밭 사이에 숨으면 보호색 덕분에 감쪽같아요!',
+        spots: [
+          { x: 43.5, y: 31.5, rotate: 22 },
+          { x: 52.0, y: 27.5, rotate: -18 },
+          { x: 37.5, y: 42.0, rotate: 12 }
+        ],
+        size: 37
+      },
+      {
+        id: 'redmosi', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '붉은점모시나비',
+        sci: 'Parnassius bremeri', habitat: '햇살이 잘 드는 산기슭 풀밭과 냇가 주변',
+        food: '기린초의 잎(애벌레)과 엉겅퀴·개망초 꿀',
+        desc: '모시옷처럼 반투명한 하얀 날개에 선명한 붉은 점이 콕콕 박혀 있어요. 애벌레가 먹는 기린초가 줄어들어 보호가 필요해요.',
+        spots: [
+          { x: 85.5, y: 27.5, rotate: -18 },
+          { x: 75.5, y: 38.5, rotate: 15 },
+          { x: 91.5, y: 44.0, rotate: -25 }
+        ],
+        size: 38
+      },
+      {
+        id: 'sangje', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '상제나비',
+        sci: 'Aporia crataegi', habitat: '강원도 높은 산지의 숲 가장자리 풀밭',
+        food: '산사나무·벚나무 잎과 야생화 꿀',
+        desc: '하얀 날개에 까만 시맥 줄무늬가 뚜렷한 나비예요. 옛날 높은 벼슬아치의 옷처럼 기품 있다고 해서 상제나비라는 이름이 붙었어요.',
+        spots: [
+          { x: 76.5, y: 52.5, rotate: 14 },
+          { x: 65.5, y: 45.0, rotate: -16 },
+          { x: 87.5, y: 56.5, rotate: 24 }
+        ],
+        size: 37
+      },
+      {
+        id: 'suyeom', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '수염풍뎅이',
+        sci: 'Polyphylla laticollis manchurica', habitat: '큰 강가의 모래밭과 풀숲',
+        food: '강가 풀뿌리와 소나무 잎',
+        desc: '부채처럼 활짝 펼쳐지는 커다란 수염(더듬이)이 아주 멋져요! 깨끗한 강변 모래땅이 줄어들면서 만나기 어려워졌어요.',
+        spots: [
+          { x: 82.5, y: 81.5, rotate: -28 },
+          { x: 91.5, y: 72.0, rotate: 18 },
+          { x: 71.5, y: 88.5, rotate: -12 }
+        ],
+        size: 38
+      },
+      {
+        id: 'bidan', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '비단벌레',
+        sci: 'Chrysochroa coreana', habitat: '남부 지방의 오래된 활엽수림(팽나무·느티나무)',
+        food: '활엽수 잎과 썩은 나무 속',
+        desc: '햇빛을 받으면 보석처럼 영롱한 무지갯빛 초록과 금빛으로 빛나요! 옛날 신라 시대 왕관과 말안장 장식에도 사용되었답니다.',
+        spots: [
+          { x: 27.5, y: 17.5, rotate: 38 },
+          { x: 35.5, y: 23.0, rotate: -28 },
+          { x: 22.5, y: 37.5, rotate: 20 }
+        ],
+        size: 34
+      },
+      {
+        id: 'dujeom', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '두점박이사슴벌레',
+        sci: 'Prosopocoilus blanchardi', habitat: '제주도 한라산 중턱의 활엽수림',
+        food: '참나무·팽나무의 달콤한 수액',
+        desc: '밝은 황갈색 몸통에 가슴 양쪽의 까만 점 두 개가 포인트예요! 우리나라에서는 제주도에서만 볼 수 있는 귀한 사슴벌레랍니다.',
+        spots: [
+          { x: 15.2, y: 56.5, rotate: 16 },
+          { x: 21.0, y: 66.5, rotate: -19 },
+          { x: 9.5, y: 35.5, rotate: 12 }
+        ],
+        size: 38
+      },
+      {
+        id: 'sottong', stage: 1, grade: '멸종위기 야생생물 Ⅰ급', name: '소똥구리',
+        sci: 'Gymnopleurus mopsus', habitat: '소와 말이 풀을 뜯는 탁 트인 목초지',
+        food: '초식동물의 배설물',
+        desc: '동글동글 똥 경단을 빚어 뒷발로 굴려가는 자연의 청소부예요! 농약과 방목 감소로 우리나라 야생에서는 정말 보기 힘들어졌어요.',
+        spots: [
+          { x: 56.5, y: 83.5, rotate: -8 },
+          { x: 43.5, y: 74.5, rotate: 18 },
+          { x: 64.5, y: 71.0, rotate: -22 }
+        ],
+        size: 38
+      },
+
+      // --- STAGE 2: 멸종위기 야생생물 Ⅱ급 10종 (연못과 냇가 · 꽃피는 산자락) ---
+      {
+        id: 'muljanggun', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '물장군',
+        sci: 'Lethocerus deyrollei', habitat: '수초가 우거진 깨끗한 연못과 논습지',
+        food: '올챙이, 개구리, 작은 물고기',
+        desc: '연못 속 최강의 사냥꾼이에요! 아빠 물장군이 알 덩어리에 물을 뿌려주고 천적으로부터 지켜주는 자상한 아빠로도 유명해요.',
+        spots: [
+          { x: 13.5, y: 82.5, rotate: -22 },
+          { x: 26.5, y: 88.5, rotate: 15 },
+          { x: 18.5, y: 67.5, rotate: -34 }
+        ],
+        size: 42
+      },
+      {
+        id: 'mulbanggae', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '물방개',
+        sci: 'Cybister chinensis', habitat: '물이 맑고 수초가 많은 연못과 저수지',
+        food: '작은 물고기와 수서곤충',
+        desc: '매끈한 유선형 몸매와 노란 테두리가 멋진 수영 선수예요! 등딱지 아래에 공기 방울을 품고 물속을 쌩쌩 헤엄친답니다.',
+        spots: [
+          { x: 45.5, y: 76.5, rotate: 32 },
+          { x: 33.5, y: 72.5, rotate: -24 },
+          { x: 55.5, y: 85.5, rotate: 18 }
+        ],
+        size: 36
+      },
+      {
+        id: 'aegippul', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '애기뿔소똥구리',
+        sci: 'Copris tripartitus', habitat: '소들이 노니는 풀밭과 목장 주변',
+        food: '초식동물의 배설물',
+        desc: '머리 위에 작은 외뿔이 솟아 있는 귀여운 소똥구리예요. 땅속에 굴을 파고 똥 경단을 만들어 정성껏 알을 키운답니다.',
+        spots: [
+          { x: 78.5, y: 84.5, rotate: -14 },
+          { x: 69.5, y: 74.5, rotate: 22 },
+          { x: 87.5, y: 89.0, rotate: -26 }
+        ],
+        size: 35
+      },
+      {
+        id: 'meotjorong', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '멋조롱박딱정벌레',
+        sci: 'Acoptolabrus mirabilissimus', habitat: '태백산맥과 높은 산의 깊은 활엽수림 바닥',
+        food: '달팽이와 지렁이 등 작은 동물',
+        desc: '조롱박처럼 잘록한 허리와 눈부신 초록·황금빛 금속 광택이 너무 아름다워 이름에 "멋" 자가 들어간 우리나라 고유종이에요!',
+        spots: [
+          { x: 91.5, y: 68.5, rotate: -38 },
+          { x: 83.5, y: 62.0, rotate: 24 },
+          { x: 94.5, y: 78.5, rotate: -18 }
+        ],
+        size: 37
+      },
+      {
+        id: 'hongjeom', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '홍점알락나비',
+        sci: 'Hestina assimilis', habitat: '팽나무가 자라는 산기슭과 숲길',
+        food: '팽나무 잎(애벌레)과 나무 수액',
+        desc: '까만 날개에 하얀 눈송이 점들이 흩뿌려져 있고, 뒷날개 끝에는 붉은 보석 같은 점들이 줄지어 빛나는 멋진 나비예요.',
+        spots: [
+          { x: 15.5, y: 36.5, rotate: 18 },
+          { x: 25.5, y: 44.5, rotate: -16 },
+          { x: 10.5, y: 50.5, rotate: 26 }
+        ],
+        size: 37
+      },
+      {
+        id: 'ssangkkori', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '쌍꼬리부전나비',
+        sci: 'Spindasis takanonis', habitat: '소나무와 참나무가 어우러진 햇살 좋은 숲',
+        food: '진딧물의 단물과 꽃꿀(개미와 공생)',
+        desc: '뒷날개 양쪽에 귀여운 꼬리가 두 개씩 달려 있어요! 애벌레 시절에는 개미 집에서 개미들의 보호를 받으며 자란답니다.',
+        spots: [
+          { x: 91.5, y: 42.5, rotate: -20 },
+          { x: 81.5, y: 48.5, rotate: 16 },
+          { x: 94.5, y: 54.0, rotate: -28 }
+        ],
+        size: 34
+      },
+      {
+        id: 'gipeunsan', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '깊은산부전나비',
+        sci: 'Protantigius superans', habitat: '깊은 산 계곡 주변의 물푸레나무 숲',
+        food: '물푸레나무 잎과 야생화 꿀',
+        desc: '산뜻한 연둣빛 날개 둘레에 주황색 띠가 둘러져 있는 상큼한 나비예요. 이름처럼 맑고 깊은 산속 계곡에서만 만날 수 있어요.',
+        spots: [
+          { x: 68.5, y: 34.5, rotate: 12 },
+          { x: 75.5, y: 27.5, rotate: -18 },
+          { x: 61.5, y: 44.5, rotate: 20 }
+        ],
+        size: 35
+      },
+      {
+        id: 'wangeunjeom', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '왕은점표범나비',
+        sci: 'Fabriciana nerippe', habitat: '제비꽃이 많이 피는 완만한 초원과 산길',
+        food: '제비꽃 잎(애벌레)과 엉겅퀴 꿀',
+        desc: '주황색 날개에 표범 무늬가 있고, 날개 뒷면에는 반짝반짝 은빛 점무늬가 숨어 있어요! 봄에 피는 제비꽃을 아주 좋아한답니다.',
+        spots: [
+          { x: 53.5, y: 39.5, rotate: -12 },
+          { x: 40.5, y: 35.5, rotate: 18 },
+          { x: 47.5, y: 48.0, rotate: -22 }
+        ],
+        size: 37
+      },
+      {
+        id: 'keunjuhong', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '큰주홍부전나비',
+        sci: 'Lycaena dispar', habitat: '소리쟁이가 자라는 하천가 습지와 풀밭',
+        food: '소리쟁이 잎과 습지 꽃꿀',
+        desc: '해질녘 노을처럼 선명하고 눈부신 주홍빛 날개를 가졌어요. 하천가 습지가 개발되면서 살 곳이 줄어 보호받고 있어요.',
+        spots: [
+          { x: 88.5, y: 27.5, rotate: 24 },
+          { x: 82.5, y: 36.5, rotate: -15 },
+          { x: 73.5, y: 44.5, rotate: 19 }
+        ],
+        size: 34
+      },
+      {
+        id: 'noranjansan', stage: 2, grade: '멸종위기 야생생물 Ⅱ급', name: '노란잔산잠자리',
+        sci: 'Macromia daimoji', habitat: '모래바닥이 깨끗하게 흐르는 맑은 하천',
+        food: '하루살이, 모기 등 작은 날벌레',
+        desc: '초록빛 큰 눈과 검은 몸통에 선명한 노란 줄무늬가 멋져요! 1급수처럼 맑고 모래가 고운 강물에서만 애벌레가 살 수 있어요.',
+        spots: [
+          { x: 52.5, y: 69.5, rotate: -26 },
+          { x: 38.5, y: 61.5, rotate: 18 },
+          { x: 58.5, y: 58.5, rotate: -14 }
+        ],
+        size: 40
+      },
+
+      // --- STAGE 3: 멸종위기 야생생물 Ⅱ급 11종 (갈대 습지 · 강변 모래톱 · 야생화 언덕) ---
+      {
+        id: 'daemo', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '대모잠자리',
+        sci: 'Libellula angelina', habitat: '갈대와 부들이 자라는 해안가 연못과 늪',
+        food: '연못 주변의 작은 곤충들',
+        desc: '날개 앞쪽에 거북이 등껍질(대모) 무늬처럼 짙은 갈색 점 3개가 나란히 찍혀 있어요! 봄부터 초여름에 만날 수 있는 귀한 잠자리예요.',
+        spots: [
+          { x: 21.5, y: 52.5, rotate: 16 },
+          { x: 28.5, y: 43.5, rotate: -18 },
+          { x: 54.5, y: 55.5, rotate: 22 }
+        ],
+        size: 40
+      },
+      {
+        id: 'kkoma', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '꼬마잠자리',
+        sci: 'Nannophya pygmaea', habitat: '산속 얕은 웅덩이와 이끼 낀 습지',
+        food: '아주 작은 날벌레와 진딧물',
+        desc: '몸길이가 약 1.8cm로 10원짜리 동전보다도 작은 우리나라에서 가장 작은 잠자리예요! 수컷은 어른이 되면 온몸이 새빨갛게 변해요.',
+        spots: [
+          { x: 34.5, y: 66.5, rotate: -14 },
+          { x: 41.5, y: 58.5, rotate: 20 },
+          { x: 26.5, y: 62.5, rotate: -22 }
+        ],
+        size: 31
+      },
+      {
+        id: 'datmunui', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '닻무늬길앞잡이',
+        sci: 'Abroscelis anchoralis', habitat: '바닷가 깨끗한 백사장 모래해변',
+        food: '모래해변의 작은 벌레들',
+        desc: '하얀 모래색 등딱지에 배의 닻 모양 갈색 무늬가 그려져 있어요! 모래사장 색깔과 똑같아서 가만히 있으면 눈에 잘 띄지 않아요.',
+        spots: [
+          { x: 50.5, y: 86.5, rotate: 28 },
+          { x: 43.5, y: 80.5, rotate: -16 },
+          { x: 58.5, y: 90.5, rotate: 14 }
+        ],
+        size: 35
+      },
+      {
+        id: 'keunjasaek', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '큰자색호랑꽃무지',
+        sci: 'Osmoderma opicum', habitat: '오래된 참나무와 느티나무의 구멍(수동)',
+        food: '나무 수액과 꽃가루',
+        desc: '신비로운 보라빛 광택에 검은 호랑이 물결무늬가 있는 멋진 꽃무지예요. 오래된 큰 나무의 구멍 속에서 애벌레가 자란답니다.',
+        spots: [
+          { x: 9.8, y: 39.5, rotate: -20 },
+          { x: 13.5, y: 26.5, rotate: 16 },
+          { x: 7.5, y: 54.5, rotate: -12 }
+        ],
+        size: 37
+      },
+      {
+        id: 'changeon', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '창언조롱박딱정벌레',
+        sci: 'Acoptolabrus changgeonleei', habitat: '지리산과 덕유산 등 남부 높은 산의 숲속',
+        food: '달팽이, 지렁이, 애벌레',
+        desc: '푸른빛이 도는 깊고 영롱한 남보라색 금속 광택을 띤 조롱박딱정벌레예요. 우리나라 남부 높은 산에서만 사는 소중한 고유종이에요.',
+        spots: [
+          { x: 89.5, y: 44.5, rotate: 32 },
+          { x: 93.5, y: 56.5, rotate: -24 },
+          { x: 81.5, y: 38.5, rotate: 18 }
+        ],
+        size: 37
+      },
+      {
+        id: 'juhonggil', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '주홍길앞잡이',
+        sci: 'Cicindela hybrida nitida', habitat: '강가의 자갈밭과 모래톱',
+        food: '강변의 작은 곤충들',
+        desc: '화려한 주홍빛과 에메랄드빛 머리를 가진 달리기 명수예요! 사람이 다가가면 1~2m 앞서 날아가 뒤를 돌아보는 귀여운 습성이 있어요.',
+        spots: [
+          { x: 69.5, y: 84.5, rotate: -18 },
+          { x: 76.5, y: 88.5, rotate: 24 },
+          { x: 61.5, y: 79.5, rotate: -26 }
+        ],
+        size: 35
+      },
+      {
+        id: 'chamhobak', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '참호박뒤영벌',
+        sci: 'Bombus koreanus', habitat: '야생화가 가득 피는 산지 초원과 숲길',
+        food: '여러 가지 야생화의 꽃꿀과 꽃가루',
+        desc: '황금빛 복슬복슬한 털옷을 입은 통통한 꿀벌 친구예요! 우리나라에만 사는 고유종으로 꽃들의 수분을 돕는 고마운 일꾼이랍니다.',
+        spots: [
+          { x: 47.2, y: 31.8, rotate: 15 },
+          { x: 38.5, y: 36.5, rotate: -18 },
+          { x: 54.5, y: 38.5, rotate: 22 }
+        ],
+        size: 33
+      },
+      {
+        id: 'jomdwi', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '좀뒤영벌',
+        sci: 'Bombus beaticola', habitat: '높은 산의 시원한 야생화 꽃밭',
+        food: '고산 식물의 꽃꿀과 꽃가루',
+        desc: '까만 털옷에 노란 띠를 두르고 엉덩이 끝은 주황빛으로 물든 귀여운 뒤영벌이에요. 추운 높은 산에서도 윙윙 날아다니며 꽃을 찾아다녀요.',
+        spots: [
+          { x: 67.5, y: 28.2, rotate: -12 },
+          { x: 74.5, y: 34.5, rotate: 19 },
+          { x: 60.5, y: 24.5, rotate: -20 }
+        ],
+        size: 32
+      },
+      {
+        id: 'ttungbo', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '뚱보주름메뚜기',
+        sci: 'Haplotropis brunneriana', habitat: '햇살 잘 드는 야산의 풀밭과 관목숲',
+        food: '산풀과 나뭇잎',
+        desc: '날개가 아주 짧고 몸통이 통통해서 이름도 귀여운 뚱보주름메뚜기예요! 가슴등판에 굵은 주름 무늬가 있고 점프를 아주 잘한답니다.',
+        spots: [
+          { x: 83.5, y: 71.5, rotate: -10 },
+          { x: 91.5, y: 77.5, rotate: 16 },
+          { x: 76.5, y: 64.5, rotate: -18 }
+        ],
+        size: 37
+      },
+      {
+        id: 'goryeojipge', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '고려집게벌레',
+        sci: 'Challia fletcheri', habitat: '맑은 산속 계곡 옆 돌 밑과 낙엽 아래',
+        food: '작은 벌레와 식물의 연한 부분',
+        desc: '엉덩이 끝에 크고 멋진 집게를 가진 우리나라 대표 집게벌레예요. 엄마 집게벌레가 알과 새끼를 정성껏 돌보는 모성애가 강하답니다!',
+        spots: [
+          { x: 24.5, y: 85.5, rotate: 35 },
+          { x: 14.5, y: 79.5, rotate: -24 },
+          { x: 31.5, y: 91.5, rotate: 18 }
+        ],
+        size: 37
+      },
+      {
+        id: 'baemulbanggae', stage: 3, grade: '멸종위기 야생생물 Ⅱ급', name: '배물방개붙이',
+        sci: 'Hygrotus flaviventris', habitat: '수초가 자라는 깨끗한 늪과 연못',
+        food: '물속의 작은 수서생물',
+        desc: '동글동글 작은 조약돌처럼 생긴 귀여운 물벌레예요. 배 쪽이 노란빛을 띠며 맑고 깨끗한 습지 환경에서만 살아갈 수 있어요.',
+        spots: [
+          { x: 46.5, y: 66.5, rotate: -25 },
+          { x: 36.5, y: 72.5, rotate: 19 },
+          { x: 54.5, y: 67.5, rotate: -14 }
+        ],
+        size: 33
+      },
+
+      // --- 명예 곤충 박사 보너스 도감 2종 (총 31종 완성) ---
+      {
+        id: 'bonus_jangsu', stage: 0, grade: '명예 탐험가 보너스 곤충', name: '장수풍뎅이',
+        sci: 'Allomyrina dichotoma', habitat: '참나무가 자라는 우리나라의 건강한 숲',
+        food: '참나무와 상수리나무의 수액',
+        desc: '머리 위의 커다란 Y자 뿔이 자랑인 한국의 힘센 장수! 멸종위기 곤충 친구들이 건강하게 살려면 장수풍뎅이가 사는 숲도 함께 지켜야 해요.',
+        spots: [{ x: 0, y: 0, rotate: 0 }],
+        size: 60
+      },
+      {
+        id: 'bonus_neopjeok', stage: 0, grade: '명예 탐험가 보너스 곤충', name: '넓적사슴벌레',
+        sci: 'Dorcus titanus castanicolor', habitat: '활엽수림의 참나무 수액 지대',
+        food: '참나무 수액',
+        desc: '납작하고 단단한 검은 갑옷과 톱니 달린 큰턱이 멋진 사슴벌레예요! 두점박이사슴벌레의 사촌 격인 인기 만점 숲속 친구랍니다.',
+        spots: [{ x: 0, y: 0, rotate: 0 }],
+        size: 60
+      }
+    ];
+
+    /* =========================================================================
+       5. 실사풍(Photorealistic) 고밀도 생태 디오라마 배경 렌더링 엔진
+          (업로드해주신 참고 이미지처럼 햇살, 계곡 물줄기, 이끼 고목, 야생화, 잎맥이 꽉 찬 자연 풍경)
+       ========================================================================= */
+    const habitatImageCache = {};
+
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return function () {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function drawDetailedLeaf(ctx, x, y, len, wid, angle, c1, c2, hasDew = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // 잎 그림자
+      ctx.save();
+      ctx.translate(4, 6);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+      ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+      ctx.fillStyle = 'rgba(8, 22, 6, 0.45)';
+      ctx.fill();
+      ctx.restore();
+
+      // 잎 몸체 그라데이션
+      const grad = ctx.createLinearGradient(0, -wid * 0.6, len, wid * 0.6);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(0.55, c2);
+      grad.addColorStop(1, c1);
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+      ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20, 48, 14, 0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // 주맥과 측맥
+      ctx.beginPath();
+      ctx.moveTo(2, 0);
+      ctx.lineTo(len * 0.92, 0);
+      ctx.strokeStyle = 'rgba(225, 248, 175, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      for (let t = 0.2; t <= 0.78; t += 0.16) {
+        const vx = len * t;
+        const vw = wid * Math.sin(t * Math.PI) * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(vx, 0);
+        ctx.lineTo(vx + len * 0.08, -vw);
+        ctx.moveTo(vx, 0);
+        ctx.lineTo(vx + len * 0.08, vw);
+        ctx.strokeStyle = 'rgba(210, 240, 160, 0.35)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+
+      // 반짝이는 이슬방울
+      if (hasDew) {
+        const dx = len * 0.52;
+        const dy = -wid * 0.18;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(dx - 1, dy - 1, 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawFernFrond(ctx, x, y, len, angle, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.5, -10, len, 4);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      const steps = 14;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const px = len * t;
+        const py = -10 * Math.sin(t * Math.PI) + 4 * t;
+        const blade = Math.sin(t * Math.PI) * (len * 0.16);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(px, py - blade * 0.5, 3.2, blade * 0.65, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(px, py + blade * 0.5, 3.2, blade * 0.65, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawBlossomCluster(ctx, x, y, radius, type, rand) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (type === 'azalea') {
+        // 진달래/철쭉 군락 (참고 이미지 좌측 상단 분홍 꽃)
+        for (let b = 0; b < 4; b++) {
+          const bx = (rand() - 0.5) * radius * 1.4;
+          const by = (rand() - 0.5) * radius * 1.2;
+          const r = radius * (0.48 + rand() * 0.22);
+          for (let p = 0; p < 5; p++) {
+            const a = (p / 5) * Math.PI * 2 + b;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(a);
+            const g = ctx.createRadialGradient(0, 0, 2, r * 0.6, 0, r);
+            g.addColorStop(0, '#ad1457');
+            g.addColorStop(0.45, '#f06292');
+            g.addColorStop(1, '#f8bbd0');
+            ctx.beginPath();
+            ctx.ellipse(r * 0.55, 0, r * 0.55, r * 0.34, 0, 0, Math.PI * 2);
+            ctx.fillStyle = g;
+            ctx.fill();
+            ctx.restore();
+          }
+          // 꽃술
+          ctx.strokeStyle = '#fce4ec';
+          ctx.lineWidth = 1.2;
+          for (let s = 0; s < 4; s++) {
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + (rand() - 0.5) * r * 0.9, by - r * 0.5);
+            ctx.stroke();
+          }
+        }
+      } else if (type === 'tigerlily') {
+        // 참나리 (참고 이미지 우측 상단 주황빛 호랑무늬 나리꽃)
+        for (let b = 0; b < 2; b++) {
+          const bx = b * 24 - 10;
+          const by = b * 36 - 12;
+          const r = radius * 0.85;
+          for (let p = 0; p < 6; p++) {
+            const a = (p / 6) * Math.PI * 2 + 0.3;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(a);
+            const g = ctx.createLinearGradient(0, 0, r, 0);
+            g.addColorStop(0, '#e65100');
+            g.addColorStop(0.55, '#ff7043');
+            g.addColorStop(1, '#ffa726');
+            ctx.beginPath();
+            ctx.ellipse(r * 0.52, 0, r * 0.54, r * 0.22, 0, 0, Math.PI * 2);
+            ctx.fillStyle = g;
+            ctx.fill();
+            // 검은 반점
+            ctx.fillStyle = '#2b0d00';
+            for (let d = 0; d < 5; d++) {
+              ctx.beginPath();
+              ctx.arc(r * (0.25 + d * 0.11), (d % 2 === 0 ? 1 : -1) * 3.5, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+          // 길게 뻗은 꽃술
+          for (let s = 0; s < 5; s++) {
+            const sx = bx + (s - 2) * 5;
+            const sy = by + r * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.quadraticCurveTo(bx + (s - 2) * 3, by + r * 0.35, sx, sy);
+            ctx.strokeStyle = '#ffcc80';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 3, 1.6, 0.4, 0, Math.PI * 2);
+            ctx.fillStyle = '#4e1600';
+            ctx.fill();
+          }
+        }
+      } else if (type === 'daisy' || type === 'rudbeckia') {
+        // 구절초(흰꽃) / 금불초(노란꽃)
+        const petalColor = type === 'daisy' ? '#ffffff' : '#ffb300';
+        const petalEdge = type === 'daisy' ? '#e0e0e0' : '#f57f17';
+        const centerColor = type === 'daisy' ? '#fbc02d' : '#3e2723';
+        const petals = 14;
+        for (let p = 0; p < petals; p++) {
+          const a = (p / petals) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.ellipse(radius * 0.62, 0, radius * 0.44, radius * 0.16, 0, 0, Math.PI * 2);
+          ctx.fillStyle = p % 2 === 0 ? petalColor : petalEdge;
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.32, 0, Math.PI * 2);
+        ctx.fillStyle = centerColor;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-radius * 0.08, -radius * 0.08, radius * 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fill();
+      } else if (type === 'bellflower') {
+        // 초롱꽃 / 도라지꽃 (보라색 종 모양 꽃)
+        for (let b = 0; b < 3; b++) {
+          const bx = (b - 1) * 18;
+          const by = Math.abs(b - 1) * 12;
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate((b - 1) * 0.25);
+          const g = ctx.createLinearGradient(0, -radius * 0.5, 0, radius * 0.6);
+          g.addColorStop(0, '#5e35b1');
+          g.addColorStop(0.6, '#9575cd');
+          g.addColorStop(1, '#d1c4e9');
+          ctx.beginPath();
+          ctx.moveTo(-5, -radius * 0.5);
+          ctx.quadraticCurveTo(-radius * 0.55, radius * 0.1, -radius * 0.6, radius * 0.55);
+          ctx.lineTo(-radius * 0.2, radius * 0.4);
+          ctx.lineTo(0, radius * 0.62);
+          ctx.lineTo(radius * 0.2, radius * 0.4);
+          ctx.lineTo(radius * 0.6, radius * 0.55);
+          ctx.quadraticCurveTo(radius * 0.55, radius * 0.1, 5, -radius * 0.5);
+          ctx.closePath();
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (type === 'clover') {
+        // 토끼풀/자운영 분홍 꽃송이 & 물망초 군락
+        for (let i = 0; i < 18; i++) {
+          const a = rand() * Math.PI * 2;
+          const dist = rand() * radius * 0.65;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * dist, Math.sin(a) * dist, 4.5, 3, a, 0, Math.PI * 2);
+          ctx.fillStyle = i % 3 === 0 ? '#f8bbd0' : i % 3 === 1 ? '#ec407a' : '#ce93d8';
+          ctx.fill();
+        }
+      } else if (type === 'forgetmenot') {
+        // 하늘빛 물망초 작은 꽃송이 군락
+        for (let i = 0; i < 9; i++) {
+          const fx = (rand() - 0.5) * radius * 1.9;
+          const fy = (rand() - 0.5) * radius * 1.5;
+          for (let p = 0; p < 5; p++) {
+            const pa = (p / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(fx + Math.cos(pa) * 5, fy + Math.sin(pa) * 5, 3.6, 0, Math.PI * 2);
+            ctx.fillStyle = p % 2 === 0 ? '#64b5f6' : '#90caf9';
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffeb3b';
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawMossyLogAndRocks(ctx, rand, stage) {
+      if (stage === 1) {
+        // 우측 상단에서 중앙으로 흐르는 맑은 계곡물 & 이끼 바위
+        const streamGrad = ctx.createLinearGradient(960, 40, 620, 340);
+        streamGrad.addColorStop(0, '#e0f7fa');
+        streamGrad.addColorStop(0.35, '#4dd0e1');
+        streamGrad.addColorStop(0.75, '#00838f');
+        streamGrad.addColorStop(1, '#1b4332');
+
+        ctx.beginPath();
+        ctx.moveTo(950, 35);
+        ctx.bezierCurveTo(860, 95, 760, 145, 580, 295);
+        ctx.lineTo(740, 330);
+        ctx.bezierCurveTo(870, 205, 965, 135, 1055, 55);
+        ctx.closePath();
+        ctx.fillStyle = streamGrad;
+        ctx.fill();
+
+        // 하얀 물보라와 폭포 포말
+        for (let w = 0; w < 48; w++) {
+          const t = rand();
+          const wx = 960 - t * 330 + (rand() - 0.5) * 65;
+          const wy = 55 + t * 245 + (rand() - 0.5) * 20;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, 10 + rand() * 18, 2.5 + rand() * 3, -0.35, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + rand() * 0.55})`;
+          ctx.fill();
+        }
+
+        // 계곡 옆 이끼 낀 바위들
+        const rocks = [
+          { x: 640, y: 115, rx: 68, ry: 42 },
+          { x: 870, y: 175, rx: 82, ry: 48 },
+          { x: 745, y: 345, rx: 95, ry: 55 },
+          { x: 585, y: 380, rx: 78, ry: 46 }
+        ];
+        rocks.forEach(rk => {
+          const rg = ctx.createRadialGradient(rk.x - rk.rx * 0.3, rk.y - rk.ry * 0.3, 8, rk.x, rk.y, rk.rx);
+          rg.addColorStop(0, '#8d99ae');
+          rg.addColorStop(0.55, '#525b66');
+          rg.addColorStop(1, '#262b30');
+          ctx.beginPath();
+          ctx.ellipse(rk.x, rk.y, rk.rx, rk.ry, -0.1, 0, Math.PI * 2);
+          ctx.fillStyle = rg;
+          ctx.fill();
+
+          // 바위 위 짙은 연두 이끼 융단
+          ctx.beginPath();
+          ctx.ellipse(rk.x - 6, rk.y - rk.ry * 0.38, rk.rx * 0.72, rk.ry * 0.42, -0.08, 0, Math.PI * 2);
+          ctx.fillStyle = '#689f38';
+          ctx.fill();
+          for (let m = 0; m < 35; m++) {
+            ctx.beginPath();
+            ctx.arc(rk.x + (rand() - 0.5) * rk.rx * 1.2, rk.y - rk.ry * 0.35 + (rand() - 0.5) * rk.ry * 0.55, 2.5 + rand() * 3, 0, Math.PI * 2);
+            ctx.fillStyle = m % 2 === 0 ? '#8bc34a' : '#33691e';
+            ctx.fill();
+          }
+        });
+
+        // 전경 왼쪽 하단에서 중앙으로 비스듬히 뻗은 굵은 참나무 쓰러진 고목 & 이끼 융단 (장수하늘소·길앞잡이·수염풍뎅이 서식처)
+        ctx.save();
+        const logGrad = ctx.createLinearGradient(0, 380, 680, 680);
+        logGrad.addColorStop(0, '#5d4037');
+        logGrad.addColorStop(0.45, '#3e2723');
+        logGrad.addColorStop(1, '#26140f');
+
+        ctx.beginPath();
+        ctx.moveTo(-20, 365);
+        ctx.quadraticCurveTo(320, 485, 760, 680);
+        ctx.lineTo(540, 680);
+        ctx.quadraticCurveTo(220, 565, -20, 495);
+        ctx.closePath();
+        ctx.fillStyle = logGrad;
+        ctx.fill();
+
+        // 거친 나무껍질 홈과 수피 결
+        for (let b = 0; b < 55; b++) {
+          const t = rand();
+          const bx = t * 650;
+          const by = 415 + t * 235 + (rand() - 0.5) * 55;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + 35 + rand() * 35, by + 14 + rand() * 12);
+          ctx.strokeStyle = b % 2 === 0 ? '#1b0d09' : '#795548';
+          ctx.lineWidth = 2 + rand() * 2.5;
+          ctx.stroke();
+        }
+
+        // 고목 위 두툼한 초록 이끼 쿠션
+        for (let m = 0; m < 130; m++) {
+          const t = rand();
+          const mx = t * 690;
+          const my = 385 + t * 265 + (rand() - 0.5) * 32;
+          ctx.beginPath();
+          ctx.arc(mx, my, 5 + rand() * 9, 0, Math.PI * 2);
+          ctx.fillStyle = m % 3 === 0 ? '#8bc34a' : m % 3 === 1 ? '#558b2f' : '#33691e';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function generateHabitatDataURL(stage, variant = 0) {
+      const key = `${stage}_${variant}`;
+      if (habitatImageCache[key]) return habitatImageCache[key];
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 680;
+      const ctx = canvas.getContext('2d');
+      const rand = seededRandom(stage * 977 + variant * 131 + 42);
+
+      // 1. 기본 햇살 스며드는 숲속/습지 베이스 그라데이션
+      const baseGrad = ctx.createLinearGradient(0, 0, 1200, 680);
+      if (stage === 1) {
+        baseGrad.addColorStop(0, '#4f772d');
+        baseGrad.addColorStop(0.35, '#31572c');
+        baseGrad.addColorStop(0.75, '#1e3f20');
+        baseGrad.addColorStop(1, '#132a13');
+      } else if (stage === 2) {
+        baseGrad.addColorStop(0, '#386641');
+        baseGrad.addColorStop(0.45, '#2b593f');
+        baseGrad.addColorStop(1, '#143642');
+      } else {
+        baseGrad.addColorStop(0, '#4a7c59');
+        baseGrad.addColorStop(0.5, '#386641');
+        baseGrad.addColorStop(1, '#283618');
+      }
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, 1200, 680);
+
+      // 2. 원경 보케(햇살 빛망울) 및 나무 실루엣 (깊이감 있는 아웃포커싱 배경)
+      for (let i = 0; i < 45; i++) {
+        const bx = rand() * 1200;
+        const by = rand() * 340;
+        const br = 18 + rand() * 48;
+        const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+        bg.addColorStop(0, 'rgba(255, 250, 205, 0.36)');
+        bg.addColorStop(0.6, 'rgba(181, 228, 140, 0.16)');
+        bg.addColorStop(1, 'rgba(181, 228, 140, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 원경 나무 기둥들
+      for (let t = 0; t < 7; t++) {
+        const tx = 180 + t * 145 + (rand() - 0.5) * 40;
+        const tw = 24 + rand() * 26;
+        ctx.fillStyle = 'rgba(42, 28, 18, 0.72)';
+        ctx.fillRect(tx, 0, tw, 280);
+      }
+
+      // 3. 배경 가득 촘촘한 1차 잎사귀 언더레이어 (빈 공간 0% 구현!)
+      const leafPalettes = [
+        ['#1b4332', '#2d6a4f'],
+        ['#2d6a4f', '#52b788'],
+        ['#386641', '#6a994e'],
+        ['#4f772d', '#90a955'],
+        ['#335c2c', '#7cb342']
+      ];
+
+      for (let i = 0; i < 420; i++) {
+        const lx = rand() * 1240 - 20;
+        const ly = rand() * 700 - 10;
+        const len = 34 + rand() * 48;
+        const wid = 13 + rand() * 18;
+        const ang = (rand() - 0.5) * Math.PI * 2;
+        const pal = leafPalettes[Math.floor(rand() * leafPalettes.length)];
+        drawDetailedLeaf(ctx, lx, ly, len, wid, ang, pal[0], pal[1], false);
+      }
+
+      // 4. 스테이지별 핵심 지형 (계곡물, 이끼 고목, 연못 수면, 백사장 모래톱)
+      if (stage === 1) {
+        drawMossyLogAndRocks(ctx, rand, 1);
+      } else if (stage === 2) {
+        // 스테이지 2: 좌측 하단~중앙의 맑은 생태 연못과 수면 빛반사
+        const pondGrad = ctx.createRadialGradient(340, 540, 40, 380, 530, 390);
+        pondGrad.addColorStop(0, '#2a9d8f');
+        pondGrad.addColorStop(0.55, '#1d6f72');
+        pondGrad.addColorStop(1, '#0d3b42');
+
+        ctx.beginPath();
+        ctx.moveTo(20, 680);
+        ctx.bezierCurveTo(45, 420, 440, 380, 690, 450);
+        ctx.bezierCurveTo(790, 485, 760, 610, 680, 680);
+        ctx.closePath();
+        ctx.fillStyle = pondGrad;
+        ctx.fill();
+
+        // 물결 하이라이트 및 수초
+        for (let r = 0; r < 38; r++) {
+          const rx = 110 + rand() * 540;
+          const ry = 445 + rand() * 210;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 22 + rand() * 34, 4 + rand() * 5, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(202, 240, 248, 0.28)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // 연잎과 수련 꽃
+        const pads = [
+          { x: 185, y: 540, rx: 46, ry: 21, flower: '#ffffff' },
+          { x: 345, y: 495, rx: 40, ry: 18, flower: null },
+          { x: 515, y: 515, rx: 48, ry: 22, flower: '#f48fb1' },
+          { x: 430, y: 615, rx: 42, ry: 19, flower: null },
+          { x: 265, y: 630, rx: 38, ry: 17, flower: '#fff9c4' }
+        ];
+        pads.forEach(p => {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.rx, p.ry, 0.1, 0, Math.PI * 2);
+          ctx.fillStyle = '#38761d';
+          ctx.fill();
+          ctx.strokeStyle = '#8fce00';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          if (p.flower) {
+            for (let k = 0; k < 8; k++) {
+              const ka = (k / 8) * Math.PI * 2;
+              ctx.save();
+              ctx.translate(p.x, p.y - 6);
+              ctx.rotate(ka);
+              ctx.beginPath();
+              ctx.ellipse(8, 0, 9, 4, 0, 0, Math.PI * 2);
+              ctx.fillStyle = p.flower;
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        });
+
+        // 우측 낙엽숲 & 이끼 바위 언덕
+        for (let b = 0; b < 55; b++) {
+          const lx = 740 + rand() * 440;
+          const ly = 440 + rand() * 230;
+          drawDetailedLeaf(ctx, lx, ly, 26 + rand() * 22, 11 + rand() * 8, rand() * 6, '#5c3a21', '#8d5b3c', false);
+        }
+      } else {
+        // 스테이지 3: 좌측 오래된 참나무 고목(나무 구멍) + 중앙 습지 + 하단 모래톱/자갈 해변
+        const trunkGrad = ctx.createLinearGradient(0, 80, 220, 480);
+        trunkGrad.addColorStop(0, '#4e342e');
+        trunkGrad.addColorStop(0.6, '#3e2723');
+        trunkGrad.addColorStop(1, '#1b0f0a');
+        ctx.fillStyle = trunkGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 60);
+        ctx.lineTo(195, 60);
+        ctx.lineTo(175, 485);
+        ctx.lineTo(0, 485);
+        ctx.closePath();
+        ctx.fill();
+
+        // 참나무 구멍(큰자색호랑꽃무지 서식처)
+        ctx.beginPath();
+        ctx.ellipse(115, 270, 22, 36, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#120805';
+        ctx.fill();
+
+        // 중앙 갈대 습지 웅덩이
+        ctx.beginPath();
+        ctx.ellipse(455, 455, 275, 84, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#1b6e68';
+        ctx.fill();
+
+        // 하단 백사장 모래톱과 강변 자갈
+        const sandGrad = ctx.createLinearGradient(350, 500, 950, 680);
+        sandGrad.addColorStop(0, '#e6d3b3');
+        sandGrad.addColorStop(0.5, '#d5bd95');
+        sandGrad.addColorStop(1, '#bfa378');
+        ctx.beginPath();
+        ctx.moveTo(330, 680);
+        ctx.quadraticCurveTo(460, 505, 705, 505);
+        ctx.quadraticCurveTo(895, 515, 995, 680);
+        ctx.closePath();
+        ctx.fillStyle = sandGrad;
+        ctx.fill();
+
+        for (let s = 0; s < 160; s++) {
+          const sx = 380 + rand() * 560;
+          const sy = 520 + rand() * 155;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 2 + rand() * 6, 1.5 + rand() * 3, rand() * 3, 0, Math.PI * 2);
+          ctx.fillStyle = s % 2 === 0 ? 'rgba(110, 90, 65, 0.5)' : 'rgba(255, 248, 231, 0.55)';
+          ctx.fill();
+        }
+      }
+
+      // 5. 2차 전경 선명한 잎맥·고사리·이슬 잎사귀 (곤충이 실제로 올라앉을 크고 선명한 잎들)
+      for (let i = 0; i < 190; i++) {
+        const lx = rand() * 1200;
+        const ly = rand() * 680;
+        const len = 42 + rand() * 52;
+        const wid = 16 + rand() * 20;
+        const ang = (rand() - 0.5) * Math.PI * 2;
+        const pal = leafPalettes[Math.floor(rand() * leafPalettes.length)];
+        drawDetailedLeaf(ctx, lx, ly, len, wid, ang, pal[0], pal[1], i % 5 === 0);
+      }
+
+      // 풍성한 고사리 잎 군락 (참고 이미지 우측 하단처럼 세밀한 고사리 잎)
+      const fernSpots = [
+        { x: 960, y: 650, len: 165, ang: -2.3 },
+        { x: 1015, y: 660, len: 185, ang: -1.85 },
+        { x: 1080, y: 655, len: 160, ang: -1.35 },
+        { x: 130, y: 665, len: 155, ang: -1.1 },
+        { x: 840, y: 410, len: 120, ang: -2.1 }
+      ];
+      fernSpots.forEach(f => drawFernFrond(ctx, f.x, f.y, f.len, f.ang, '#558b2f'));
+
+      // 6. 화려하고 다채로운 야생화 군락 (진달래, 참나리, 구절초, 금불초, 초롱꽃, 물망초, 토끼풀)
+      const flowerPlan = stage === 1 ? [
+        { x: 115, y: 125, r: 44, t: 'azalea' },
+        { x: 245, y: 155, r: 34, t: 'azalea' },
+        { x: 1105, y: 115, r: 46, t: 'tigerlily' },
+        { x: 1125, y: 245, r: 40, t: 'tigerlily' },
+        { x: 235, y: 345, r: 28, t: 'daisy' },
+        { x: 365, y: 205, r: 24, t: 'daisy' },
+        { x: 455, y: 425, r: 30, t: 'rudbeckia' },
+        { x: 495, y: 345, r: 24, t: 'rudbeckia' },
+        { x: 305, y: 195, r: 20, t: 'rudbeckia' },
+        { x: 545, y: 245, r: 30, t: 'bellflower' },
+        { x: 985, y: 395, r: 34, t: 'forgetmenot' },
+        { x: 1085, y: 455, r: 32, t: 'clover' },
+        { x: 705, y: 525, r: 26, t: 'clover' },
+        { x: 1065, y: 595, r: 28, t: 'clover' },
+        { x: 115, y: 635, r: 30, t: 'bellflower' }
+      ] : stage === 2 ? [
+        { x: 155, y: 235, r: 38, t: 'bellflower' },
+        { x: 235, y: 275, r: 30, t: 'forgetmenot' },
+        { x: 445, y: 255, r: 32, t: 'rudbeckia' },
+        { x: 645, y: 245, r: 34, t: 'clover' },
+        { x: 825, y: 215, r: 38, t: 'azalea' },
+        { x: 1055, y: 185, r: 44, t: 'tigerlily' },
+        { x: 1095, y: 315, r: 36, t: 'rudbeckia' },
+        { x: 925, y: 365, r: 32, t: 'daisy' },
+        { x: 735, y: 355, r: 28, t: 'forgetmenot' }
+      ] : [
+        { x: 365, y: 225, r: 38, t: 'azalea' },
+        { x: 565, y: 205, r: 38, t: 'rudbeckia' },
+        { x: 485, y: 245, r: 32, t: 'daisy' },
+        { x: 810, y: 185, r: 42, t: 'clover' },
+        { x: 745, y: 235, r: 34, t: 'bellflower' },
+        { x: 955, y: 245, r: 38, t: 'tigerlily' },
+        { x: 255, y: 285, r: 30, t: 'forgetmenot' }
+      ];
+
+      flowerPlan.forEach(fl => {
+        const jx = fl.x + (variant - 1) * 18;
+        const jy = fl.y + (variant % 2 === 0 ? 10 : -10);
+        drawBlossomCluster(ctx, jx, jy, fl.r, fl.t, rand);
+      });
+
+      // 7. 따뜻한 오후의 햇살 광선(Sunbeams) 오버레이
+      const sunGrad = ctx.createLinearGradient(780, 0, 320, 680);
+      sunGrad.addColorStop(0, 'rgba(255, 253, 210, 0.24)');
+      sunGrad.addColorStop(0.5, 'rgba(255, 248, 180, 0.08)');
+      sunGrad.addColorStop(1, 'rgba(10, 25, 10, 0.16)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, 1200, 680);
+
+      const url = canvas.toDataURL('image/jpeg', 0.9);
+      habitatImageCache[key] = url;
+      return url;
+    }
+
+    function getStageHabitatSVG(stage, variant = 0) {
+      const dataUrl = generateHabitatDataURL(stage, variant);
+      return `<img src="${dataUrl}" alt="생태 서식지 배경" class="habitat-canvas" />`;
+    }
+
+    /* 전경 은폐/엄폐 레이어: 풀잎, 꽃잎, 고사리 잎, 물결이 곤충 몸의 일부를 자연스럽게 살짝 덮어 숨은그림찾기 묘미 강화 */
+    function getStageForegroundSVG(stage) {
+      if (stage === 1) {
+        return `<svg viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" class="foreground-occlusion">
+          <path d="M135,285 Q150,320 142,355 L162,350 Q168,315 155,282 Z" fill="#332018" opacity="0.82"/>
+          <ellipse cx="195" cy="390" rx="22" ry="11" fill="#4f772d" opacity="0.85" transform="rotate(-18 195 390)"/>
+          <ellipse cx="342" cy="126" rx="24" ry="10" fill="#2d6a4f" opacity="0.85" transform="rotate(-24 342 126)"/>
+          <path d="M510,235 Q522,202 534,232 M525,238 Q540,206 548,236" fill="none" stroke="#558b2f" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M1012,205 Q1025,175 1038,204 M1032,208 Q1048,180 1056,208" fill="none" stroke="#386641" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M975,575 Q990,535 1005,572 M992,578 Q1010,540 1022,576" fill="none" stroke="#6a994e" stroke-width="4" stroke-linecap="round"/>
+          <path d="M662,585 Q675,555 688,582" fill="none" stroke="#4f772d" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (stage === 2) {
+        return `<svg viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" class="foreground-occlusion">
+          <path d="M90,555 Q175,542 260,558 Q345,572 430,555 Q515,540 600,556" fill="none" stroke="#a7ffeb" stroke-width="3.5" opacity="0.45" stroke-linecap="round"/>
+          <path d="M120,605 Q220,590 320,608 Q420,622 530,602" fill="none" stroke="#80deea" stroke-width="4" opacity="0.4" stroke-linecap="round"/>
+          <ellipse cx="148" cy="568" rx="30" ry="12" fill="#2e6b2b" opacity="0.88" transform="rotate(-12 148 568)"/>
+          <path d="M535,545 Q548,505 562,542 M552,548 Q568,510 578,546" fill="none" stroke="#1f5422" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M172,265 Q186,232 200,264 M632,282 Q646,250 660,280 M812,248 Q826,216 840,246" fill="none" stroke="#39661e" stroke-width="4.5" stroke-linecap="round"/>
+          <ellipse cx="1108" cy="472" rx="20" ry="9" fill="#5c3a21" opacity="0.86" transform="rotate(22 1108 472)"/>
+          <path d="M928,592 Q942,562 955,590" fill="none" stroke="#476924" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>`;
+      }
+      return `<svg viewBox="0 0 1200 680" preserveAspectRatio="xMidYMid slice" class="foreground-occlusion">
+        <path d="M242,375 Q260,335 278,372 M405,468 Q418,432 432,465" fill="none" stroke="#4c7538" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M360,455 Q460,444 565,456 Q640,464 695,452" fill="none" stroke="#b2dfdb" stroke-width="3.5" opacity="0.45" stroke-linecap="round"/>
+        <circle cx="574" cy="222" r="10" fill="#fdd835" opacity="0.85"/>
+        <circle cx="818" cy="196" r="10" fill="#f06292" opacity="0.85"/>
+        <path d="M992,505 Q1006,465 1020,502 M282,598 Q296,568 310,596" fill="none" stroke="#2d591b" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M590,598 Q620,588 650,598" fill="none" stroke="#d4be98" stroke-width="5" opacity="0.85" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    /* =========================================================================
+       6. 게임 상태 관리 (31종 전체 실사 사진 정사각형 1:1 자동 크롭 & 검색 연동)
+       ========================================================================= */
+    const MAX_HINTS = 3;
+    const realPhotoCache = {};
+
+    /* 위키미디어 공용(Wikimedia Commons) 검증된 실제 파일명 직접 매핑 + 다중 검색 + iNaturalist API 폴백으로 31종 100% 실사 구현 */
+    const VERIFIED_COMMONS_FILES = {
+      jangsu: ['File:Callipogon_relictus_male_in_Pocheon,_South_Korea.jpg', 'File:Callipogon_relictus_20120714.jpg'],
+      sangulttuk: ['File:Hipparchia_autonoe_20140724.jpg', 'File:Hipparchia_semele_01.jpg'],
+      redmosi: ['File:Parnassius_bremeri_01.jpg', 'File:Parnassius_apollo_2012.jpg'],
+      sangje: ['File:Aporia_crataegi_qtl1.jpg'],
+      suyeom: ['File:Polyphylla_fullo_MHNT.jpg'],
+      bidan: ['File:Chrysochroa_fulgidissima_20090802.jpg'],
+      dujeom: ['File:Prosopocoilus_astacoides_blanchardi.jpg'],
+      sottong: ['File:Gymnopleurus_mopsus_01.jpg', 'File:Scarabaeus_sacer_MHNT.jpg'],
+      muljanggun: ['File:Lethocerus_deyrollei_20100911.jpg'],
+      mulbanggae: ['File:Cybister_japonicus_2011.jpg', 'File:Cybister_lateralimarginalis_MHNT.jpg'],
+      aegippul: ['File:Copris_tripartitus.jpg', 'File:Copris_lunaris_MHNT.jpg'],
+      meotjorong: ['File:멋조롱박딱정벌레_평창휴양림_2013-05-14.jpg', 'File:Carabus_mirabilissimus.jpg'],
+      hongjeom: ['File:Hestina_assimilis_20110618.jpg'],
+      ssangkkori: ['File:Spindasis_takanonis_2012.jpg', 'File:Cigaritis_takanonis.jpg'],
+      gipeunsan: ['File:Protantigius_superans.jpg', 'File:Favonius_ultramarinus.jpg'],
+      wangeunjeom: ['File:Rhopalocera_nihonica_BHL22784760.jpg', 'File:Fabriciana_niobe_01.jpg'],
+      keunjuhong: ['File:Lycaena_dispar_01.jpg'],
+      noranjansan: ['File:Macromia_amphigena_2011.jpg', 'File:Macromia_daimoji.jpg'],
+      daemo: ['File:Libellula_angelina_DSC_6548.jpg'],
+      kkoma: ['File:Nannophya_pygmaea_(male_s2).jpg'],
+      datmunui: ['File:Abroscelis_anchoralis.jpg', 'File:Cicindela_anchoralis.jpg'],
+      keunjasaek: ['File:Osmoderma_opicum.jpg', 'File:Osmoderma_barnabita_01.jpg'],
+      changeon: ['File:Ground_Beetle_(Coptolabrus_jankowskii_lii)_male_(8554331517).jpg', 'File:Coptolabrus_smaragdinus,_Korea,_2024.jpg'],
+      juhonggil: ['File:Cicindela_chinensis_flammifera_MHNT.ZOO.2004.0.175.jpg', 'File:Cicindela_hybrida_01.jpg'],
+      chamhobak: ['File:Bombus_ignitus_47428139.jpg', 'File:Bombus_koreanus.jpg'],
+      jomdwi: ['File:Bombus_hypnorum_(Tree_bumblebee)_-_Flickr_-_S._Rae_(1).jpg', 'File:20210329_Bombus_hypnorum_01.jpg'],
+      ttungbo: ['File:Haplotropis_brunneriana.jpg', 'File:Pamphagidae_Hoplolopha_IMG_0855s.JPG'],
+      goryeojipge: ['File:Forficula_auricularia_MHNT.jpg', 'File:Labidura_riparia_01.jpg'],
+      baemulbanggae: ['File:Dytiscus_marginalis_MHNT.jpg'],
+      bonus_jangsu: ['File:Allomyrina_dichotoma_2011.jpg', 'File:Trypoxylus_dichotomus_male.jpg'],
+      bonus_neopjeok: ['File:Dorcus_titanus_castanicolor.jpg', 'File:Dorcus_titanus_MHNT.jpg']
+    };
+
+    /* 위키미디어 공용 & iNaturalist 실제 생태 관측 사진 검색 키워드 매핑 (31종 전체 완벽 대응) */
+    const PHOTO_SEARCH_QUERIES = {
+      jangsu: ['Callipogon relictus', '장수하늘소'],
+      sangulttuk: ['Hipparchia autonoe', 'Hipparchia semele'],
+      redmosi: ['Parnassius bremeri', 'Parnassius apollo'],
+      sangje: ['Aporia crataegi'],
+      suyeom: ['Polyphylla fullo', 'Polyphylla laticollis'],
+      bidan: ['Chrysochroa fulgidissima', 'Chrysochroa coreana'],
+      dujeom: ['Prosopocoilus astacoides', 'Prosopocoilus blanchardi'],
+      sottong: ['Gymnopleurus mopsus', 'Scarabaeus sacer'],
+      muljanggun: ['Lethocerus deyrollei'],
+      mulbanggae: ['Cybister japonicus', 'Cybister chinensis'],
+      aegippul: ['Copris tripartitus', 'Copris lunaris'],
+      meotjorong: ['Carabus mirabilissimus', 'Acoptolabrus mirabilissimus', '멋조롱박딱정벌레'],
+      hongjeom: ['Hestina assimilis'],
+      ssangkkori: ['Cigaritis takanonis', 'Spindasis takanonis'],
+      gipeunsan: ['Protantigius superans', 'Favonius ultramarinus'],
+      wangeunjeom: ['Argynnis nerippe', 'Fabriciana nerippe', 'Fabriciana niobe'],
+      keunjuhong: ['Lycaena dispar'],
+      noranjansan: ['Macromia daimoji', 'Macromia amphigena'],
+      daemo: ['Libellula angelina'],
+      kkoma: ['Nannophya pygmaea'],
+      datmunui: ['Abroscelis anchoralis', 'Cicindela anchoralis'],
+      keunjasaek: ['Osmoderma opicum', 'Osmoderma barnabita', 'Osmoderma eremita'],
+      changeon: ['Carabus jankowskii', 'Coptolabrus jankowskii', 'Coptolabrus smaragdinus'],
+      juhonggil: ['Cicindela hybrida', 'Cicindela chinensis'],
+      chamhobak: ['Bombus koreanus', 'Bombus ignitus', 'Bombus pascuorum'],
+      jomdwi: ['Bombus beaticola', 'Bombus hypnorum'],
+      ttungbo: ['Haplotropis brunneriana', 'Pamphagidae'],
+      goryeojipge: ['Challia fletcheri', 'Forficula auricularia'],
+      baemulbanggae: ['Hygrotus', 'Dytiscus marginalis'],
+      bonus_jangsu: ['Trypoxylus dichotomus', 'Allomyrina dichotoma'],
+      bonus_neopjeok: ['Dorcus titanus']
+    };
+
+    /* 원본 이미지를 중앙 기준 1:1 정사각형 규격(Canvas)으로 변환해 잘림/찌그러짐 방지 (CORS 차단 시 원본 URL 직접 표시 보장) */
+    function convertToSquareDataURL(rawUrl, targetSize = 360) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = targetSize;
+            canvas.height = targetSize;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#f1f8e9';
+            ctx.fillRect(0, 0, targetSize, targetSize);
+
+            const scaleContain = Math.min(targetSize / img.width, targetSize / img.height);
+            const scaleCover = Math.max(targetSize / img.width, targetSize / img.height);
+            const ratio = Math.max(img.width / img.height, img.height / img.width);
+            const useScale = ratio <= 1.38 ? scaleCover : scaleContain;
+
+            if (ratio > 1.38) {
+              ctx.save();
+              ctx.filter = 'blur(12px) brightness(0.92)';
+              const bw = img.width * scaleCover;
+              const bh = img.height * scaleCover;
+              ctx.drawImage(img, (targetSize - bw) / 2, (targetSize - bh) / 2, bw, bh);
+              ctx.restore();
+            }
+
+            const dw = img.width * useScale;
+            const dh = img.height * useScale;
+            ctx.drawImage(img, (targetSize - dw) / 2, (targetSize - dh) / 2, dw, dh);
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+          } catch (err) {
+            resolve(rawUrl);
+          }
+        };
+        img.onerror = () => {
+          // CORS 헤더 미지원 이미지 서버의 경우 일반 <img> 로드 가능 여부 재확인 후 원본 URL 반환
+          const fallbackImg = new Image();
+          fallbackImg.onload = () => resolve(rawUrl);
+          fallbackImg.onerror = () => resolve(null);
+          fallbackImg.src = rawUrl;
+        };
+        img.src = rawUrl;
+      });
+    }
+
+    /* 1단계: 검증된 위키미디어 파일명(File:...)으로 직접 썸네일 URL 조회 */
+    async function fetchWikimediaFileByTitle(fileTitle) {
+      try {
+        const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(fileTitle)}&prop=imageinfo&iiprop=url&iiurlwidth=500&format=json&origin=*`;
+        const res = await fetch(apiUrl);
+        const data = await res.json();
+        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+        if (pages.length > 0 && !pages[0].missing) {
+          return pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url || null;
+        }
+      } catch (e) {
+        // 다음 후보로 진행
+      }
+      return null;
+    }
+
+    /* 2단계: 위키미디어 공용 검색 API */
+    async function searchWikimediaImage(queryTerm) {
+      try {
+        const searchUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(queryTerm)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|size&iiurlwidth=500&format=json&origin=*`;
+        const res = await fetch(searchUrl);
+        const data = await res.json();
+        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+        const valid = pages
+          .filter(p => {
+            const title = (p.title || '').toLowerCase();
+            return (title.endsWith('.jpg') || title.endsWith('.jpeg') || title.endsWith('.png')) &&
+              !title.includes('map') && !title.includes('distribution') && !title.includes('range');
+          })
+          .sort((a, b) => (a.index || 99) - (b.index || 99));
+
+        if (valid.length > 0) {
+          return valid[0]?.imageinfo?.[0]?.thumburl || valid[0]?.imageinfo?.[0]?.url || null;
+        }
+      } catch (e) {
+        // 다음 검색어로 진행
+      }
+      return null;
+    }
+
+    /* 3단계: iNaturalist 글로벌 생태 도감 API (위키미디어에 없는 희귀 한국 고유종 100% 보완) */
+    async function searchINaturalistImage(queryTerm) {
+      try {
+        const taxonUrl = `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(queryTerm)}&per_page=3`;
+        const res = await fetch(taxonUrl);
+        const data = await res.json();
+        const results = data?.results || [];
+        for (const taxon of results) {
+          const photoUrl = taxon?.default_photo?.medium_url || taxon?.default_photo?.square_url || taxon?.default_photo?.url;
+          if (photoUrl) {
+            return photoUrl.replace('square.', 'medium.');
+          }
+        }
+      } catch (e) {
+        // 다음 검색어로 진행
+      }
+      return null;
+    }
+
+    async function fetchRealInsectPhoto(insectId, sciName) {
+      if (realPhotoCache[insectId] !== undefined && realPhotoCache[insectId] !== null) {
+        return realPhotoCache[insectId];
+      }
+
+      // 1순위: 검증된 위키미디어 공용 실제 파일명에서 직접 가져오기
+      const verifiedTitles = VERIFIED_COMMONS_FILES[insectId] || [];
+      for (const title of verifiedTitles) {
+        const rawUrl = await fetchWikimediaFileByTitle(title);
+        if (rawUrl) {
+          const squareUrl = await convertToSquareDataURL(rawUrl, 360);
+          if (squareUrl) {
+            realPhotoCache[insectId] = squareUrl;
+            return squareUrl;
+          }
+        }
+      }
+
+      // 2순위: 위키미디어 공용 학명/한국어명 검색 API
+      const queries = PHOTO_SEARCH_QUERIES[insectId] || [sciName];
+      for (const q of queries) {
+        const rawUrl = await searchWikimediaImage(q);
+        if (rawUrl) {
+          const squareUrl = await convertToSquareDataURL(rawUrl, 360);
+          if (squareUrl) {
+            realPhotoCache[insectId] = squareUrl;
+            return squareUrl;
+          }
+        }
+      }
+
+      // 3순위: iNaturalist 생태 사진 DB 검색 (멋조롱박딱정벌레, 왕은점표범나비, 꼬마잠자리, 큰자색호랑꽃무지, 창언조롱박딱정벌레, 참호박뒤영벌, 좀뒤영벌, 뚱보주름메뚜기 등 100% 보완)
+      for (const q of queries) {
+        const inatUrl = await searchINaturalistImage(q);
+        if (inatUrl) {
+          const squareUrl = await convertToSquareDataURL(inatUrl, 360);
+          if (squareUrl) {
+            realPhotoCache[insectId] = squareUrl;
+            return squareUrl;
+          }
+        }
+      }
+
+      realPhotoCache[insectId] = null;
+      return null;
+    }
+
+    function applyRealInsectPhoto(imgId, fallbackId, insectId, sciName) {
+      fetchRealInsectPhoto(insectId, sciName).then(photoUrl => {
+        const imgEl = document.getElementById(imgId);
+        const fallbackEl = document.getElementById(fallbackId);
+        if (photoUrl && imgEl) {
+          imgEl.src = photoUrl;
+          imgEl.onload = () => {
+            imgEl.classList.remove('hidden');
+            if (fallbackEl) fallbackEl.classList.add('hidden');
+          };
+          imgEl.onerror = () => {
+            imgEl.classList.add('hidden');
+            if (fallbackEl) fallbackEl.classList.remove('hidden');
+          };
+        }
+      });
+    }
+
+    const state = {
+      screen: 'INTRO',        // 'INTRO' | 'QUIZ' | 'STAGE' | 'VICTORY'
+      quizPassed: false,      // 반드시 10문제 통과해야 true
+      unlockedStage: 0,       // 0: 잠김, 1~3: 순차 해금
+      quizList: [],
+      quizIndex: 0,
+      lives: 2,               // 2문제 틀리면 처음부터 재도전
+      currentStage: 1,
+      foundIds: new Set(),
+      hintsRemaining: MAX_HINTS, // 돋보기 힌트 총 3번 기회
+      stagePlacements: {},    // 매 판 새로 생성되는 곤충 위치 및 배경 변형
+      hintTargetId: null,
+      hintTimer: null
+    };
+
+    const app = document.getElementById('appContainer');
+
+    /* 새 탐험 세션을 시작할 때마다 스테이지별 배경 변형과 곤충 은신 좌표를 새롭게 무작위 생성 */
+    function randomizeStagePlacements() {
+      const placements = {};
+      const variants = {
+        1: Math.floor(Math.random() * 3),
+        2: Math.floor(Math.random() * 3),
+        3: Math.floor(Math.random() * 3)
+      };
+
+      INSECTS_DATA.forEach(ins => {
+        if (ins.stage === 0) return;
+        const spot = ins.spots[Math.floor(Math.random() * ins.spots.length)];
+        // 미세한 위치·각도 변동 추가
+        const jitterX = (Math.random() - 0.5) * 2.2;
+        const jitterY = (Math.random() - 0.5) * 2.2;
+        const jitterRot = (Math.random() - 0.5) * 14;
+        placements[ins.id] = {
+          x: +(spot.x + jitterX).toFixed(2),
+          y: +(spot.y + jitterY).toFixed(2),
+          rotate: Math.round(spot.rotate + jitterRot)
+        };
+      });
+
+      state.stagePlacements = { variants, placements };
+    }
+
+    function updateHeaderStatus() {
+      document.getElementById('foundCountBadge').textContent = state.foundIds.size;
+      const pill = document.getElementById('quizStatusPill');
+      if (pill) {
+        if (state.quizPassed) {
+          pill.textContent = '🏅 퀴즈 합격 (탐험 가능)';
+          pill.className = 'hidden sm:flex items-center gap-1.5 bg-amber-300 text-emerald-950 border border-amber-500 px-3 py-1 rounded-xl text-xs font-black shadow-xs';
+        } else {
+          pill.textContent = '🔒 퀴즈 통과 필요';
+          pill.className = 'hidden sm:flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-400/50 px-3 py-1 rounded-xl text-xs font-bold text-amber-200';
+        }
+      }
+    }
+
+    function goHome() {
+      clearHint();
+      state.screen = 'INTRO';
+      render();
+    }
+
+    /* =========================================================================
+       7. 화면 1: 인트로 타이틀 화면
+       ========================================================================= */
+    function renderIntro() {
+      app.innerHTML = `
+        <div class="bg-white/92 backdrop-blur-md border-4 border-emerald-600 rounded-3xl p-6 sm:p-9 shadow-2xl text-center max-w-3xl mx-auto my-auto relative overflow-hidden">
+          <div class="inline-block bg-amber-300 text-amber-950 font-black px-4 py-1.5 rounded-full text-sm sm:text-base mb-3 border-2 border-amber-500 shadow">
+            🌿 일곱 살 곤충 박사님의 진짜 생태 탐험 미션! 🌿
+          </div>
+          <h2 class="title-font text-4xl sm:text-6xl text-emerald-800 mb-3 drop-shadow-sm leading-tight">
+            멸종위기 곤충<br class="sm:hidden"/> 탐험 게임
+          </h2>
+          <p class="text-base sm:text-lg text-gray-700 font-bold mb-5 leading-relaxed">
+            <span class="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-lg border border-rose-300">규칙 1</span>
+            <span class="text-emerald-800 underline decoration-amber-400 decoration-4">곤충 탐험대 자격 퀴즈 10문제</span>를 모두 맞혀야 숨은그림찾기 문이 열려요!<br/>
+            <span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-lg border border-emerald-300">규칙 2</span>
+            숲·연못·모래톱 속에 감쪽같이 보호색으로 숨은 <span class="text-amber-700 font-black">멸종위기 곤충 29종</span>을 찾아내세요! (돋보기 힌트 기회 3번!)
+          </p>
+
+          <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+            <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3">
+              <div class="text-2xl sm:text-3xl mb-1">🌲</div>
+              <div class="title-font text-sm sm:text-lg text-emerald-900">1단계 · Ⅰ급 8종</div>
+              <div class="text-xs text-emerald-700 font-bold">광릉숲·고산 초원</div>
+            </div>
+            <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-3">
+              <div class="text-2xl sm:text-3xl mb-1">🌸💧</div>
+              <div class="title-font text-sm sm:text-lg text-sky-900">2단계 · Ⅱ급 10종</div>
+              <div class="text-xs text-sky-700 font-bold">맑은 연못·꽃밭</div>
+            </div>
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3">
+              <div class="text-2xl sm:text-3xl mb-1">🏖️</div>
+              <div class="title-font text-sm sm:text-lg text-amber-900">3단계 · Ⅱ급 11종</div>
+              <div class="text-xs text-amber-700 font-bold">갈대 습지·모래톱</div>
+            </div>
+          </div>
+
+          <button onclick="startNewAdventure()"
+            class="btn-game w-full sm:w-auto bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white px-8 py-4 rounded-2xl text-2xl sm:text-3xl">
+            🚀 곤충 탐험대 자격 퀴즈 시작!
+          </button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. 화면 2: 곤충 탐험대 자격 퀴즈 (매 판 새로운 10문제 + 보기 순서 무작위 셔플)
+       ========================================================================= */
+    function startNewAdventure() {
+      state.quizPassed = false;
+      state.unlockedStage = 0;
+      state.foundIds = new Set();
+      state.hintsRemaining = MAX_HINTS;
+      randomizeStagePlacements();
+      updateHeaderStatus();
+      startQuiz();
+    }
+
+    function startQuiz() {
+      initAudio();
+      playTone(523.25, 'triangle', 0.14);
+
+      // 24문제 풀에서 무작위 10문제를 고르고, 각 문제의 1·2·3번 보기 순서도 새롭게 섞음
+      const shuffledPool = [...QUIZ_POOL].sort(() => Math.random() - 0.5).slice(0, 10);
+      state.quizList = shuffledPool.map(item => {
+        const indexedOptions = item.options.map((text, idx) => ({
+          text,
+          isCorrect: idx === item.answer
+        })).sort(() => Math.random() - 0.5);
+
+        return {
+          q: item.q,
+          options: indexedOptions.map((opt, idx) => `${idx + 1}. ${opt.text}`),
+          answer: indexedOptions.findIndex(opt => opt.isCorrect),
+          tip: item.tip
+        };
+      });
+
+      state.quizIndex = 0;
+      state.lives = 2;
+      state.screen = 'QUIZ';
+      render();
+    }
+
+    function renderQuiz() {
+      const qObj = state.quizList[state.quizIndex];
+      const progressPercent = ((state.quizIndex + 1) / 10) * 100;
+
+      app.innerHTML = `
+        <div id="quizCard" class="bg-white/95 backdrop-blur-md border-4 border-emerald-600 rounded-3xl p-5 sm:p-8 shadow-2xl max-w-2xl mx-auto w-full my-auto">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="bg-emerald-700 text-white font-black px-3.5 py-1 rounded-full text-sm sm:text-base">
+                문제 ${state.quizIndex + 1} / 10
+              </span>
+              <span class="text-xs sm:text-sm font-bold text-emerald-800">곤충 탐험대 자격 시험</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-rose-50 px-3 py-1 rounded-full border-2 border-rose-200">
+              <span class="text-xs sm:text-sm font-black text-rose-800">남은 기회:</span>
+              <span class="text-lg sm:text-xl tracking-wider">
+                ${'❤️'.repeat(state.lives)}${'🤍'.repeat(2 - state.lives)}
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full h-3.5 bg-emerald-100 rounded-full overflow-hidden mb-6 border border-emerald-300">
+            <div class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300" style="width: ${progressPercent}%"></div>
+          </div>
+
+          <div class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-4 sm:p-6 mb-6 shadow-inner">
+            <div class="text-xs font-black text-amber-800 mb-1">💡 곤충 박사 퀴즈!</div>
+            <h3 class="title-font text-2xl sm:text-3xl text-gray-900 leading-snug">
+              Q${state.quizIndex + 1}. ${qObj.q}
+            </h3>
+          </div>
+
+          <div class="space-y-3">
+            ${qObj.options.map((opt, idx) => `
+              <button onclick="submitQuizAnswer(${idx})"
+                class="btn-game w-full text-left bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-amber-100 hover:to-yellow-100 text-emerald-950 border-emerald-400 px-5 py-4 rounded-2xl text-lg sm:text-xl font-bold flex items-center justify-between">
+                <span>${opt}</span>
+                <span class="text-emerald-600 text-base">👉 선택</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="mt-5 text-center">
+            <button onclick="goHome()" class="text-xs sm:text-sm font-bold text-gray-500 hover:text-gray-800 underline">
+              🏠 처음으로 돌아가기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitQuizAnswer(selectedIdx) {
+      const qObj = state.quizList[state.quizIndex];
+      const modal = document.getElementById('quizFeedbackModal');
+      const box = document.getElementById('quizFeedbackBox');
+      const emoji = document.getElementById('fbEmoji');
+      const title = document.getElementById('fbTitle');
+      const text = document.getElementById('fbText');
+      const nextBtn = document.getElementById('fbNextBtn');
+
+      if (selectedIdx === qObj.answer) {
+        playCorrectSound();
+        box.className = 'bg-white border-4 border-emerald-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl';
+        emoji.textContent = '🎉';
+        title.className = 'title-font text-3xl text-emerald-700 mb-2';
+        title.textContent = '딩동댕! 정답이에요!';
+        text.textContent = qObj.tip;
+
+        if (state.quizIndex === 9) {
+          nextBtn.textContent = '축하해요! 스테이지 1 입장하기 🦋';
+          nextBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.quizPassed = true;
+            if (state.unlockedStage < 1) state.unlockedStage = 1;
+            if (!state.stagePlacements.placements) randomizeStagePlacements();
+            updateHeaderStatus();
+            playFanfare();
+            enterUnlockedStage(1);
+          };
+        } else {
+          nextBtn.textContent = '다음 문제로 고고! 🚀';
+          nextBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.quizIndex++;
+            renderQuiz();
+          };
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        playWrongSound();
+        state.lives--;
+        const card = document.getElementById('quizCard');
+        if (card) {
+          card.classList.remove('shake-wrong');
+          void card.offsetWidth;
+          card.classList.add('shake-wrong');
+        }
+
+        if (state.lives <= 0) {
+          box.className = 'bg-white border-4 border-rose-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl';
+          emoji.textContent = '💦';
+          title.className = 'title-font text-3xl text-rose-600 mb-2';
+          title.textContent = '아쉬워요! 두 번 틀렸어요!';
+          text.textContent = '괜찮아요! 새로운 문제로 1번부터 다시 도전해 볼까요?';
+          nextBtn.textContent = '새로운 퀴즈 1번부터 다시 도전! 💪';
+          nextBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            startQuiz();
+          };
+        } else {
+          box.className = 'bg-white border-4 border-amber-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl';
+          emoji.textContent = '🤔';
+          title.className = 'title-font text-3xl text-amber-600 mb-2';
+          title.textContent = '앗! 틀렸어요! (기회 1번 남음)';
+          text.textContent = '조심조심! 한 번 더 틀리면 처음부터 다시 시작해요. 다시 한 번 잘 생각해 볼까요?';
+          nextBtn.textContent = '이 문제 다시 풀기! 🔍';
+          nextBtn.onclick = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            renderQuiz();
+          };
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    /* =========================================================================
+       9. 화면 3: 멸종위기 곤충 숨은그림 찾기 (매 판 변형 배경 + 힌트 기회 2회 제한)
+       ========================================================================= */
+    function enterUnlockedStage(stageNum) {
+      if (!state.quizPassed || stageNum > state.unlockedStage) {
+        playWrongSound();
+        startQuiz();
+        return;
+      }
+      initAudio();
+      clearHint();
+      if (!state.stagePlacements.placements) randomizeStagePlacements();
+      state.currentStage = stageNum;
+      state.screen = 'STAGE';
+      render();
+    }
+
+    function clearHint() {
+      state.hintTargetId = null;
+      if (state.hintTimer) {
+        clearTimeout(state.hintTimer);
+        state.hintTimer = null;
+      }
+    }
+
+    function useHint() {
+      initAudio();
+      if (state.hintsRemaining <= 0) {
+        playWrongSound();
+        return;
+      }
+      const stageInsects = INSECTS_DATA.filter(i => i.stage === state.currentStage);
+      const unfound = stageInsects.filter(i => !state.foundIds.has(i.id));
+      if (unfound.length === 0) return;
+
+      state.hintsRemaining--;
+      const target = unfound[Math.floor(Math.random() * unfound.length)];
+      state.hintTargetId = target.id;
+      playTone(880, 'sine', 0.25);
+      renderStage();
+
+      if (state.hintTimer) clearTimeout(state.hintTimer);
+      state.hintTimer = setTimeout(() => {
+        state.hintTargetId = null;
+        renderStage();
+      }, 4200);
+    }
+
+    function handleBoardMagnifier(e) {
+      const board = document.getElementById('habitatBoard');
+      const lens = document.getElementById('magnifierLens');
+      const lensInner = document.getElementById('magnifierInner');
+      if (!board || !lens || !lensInner) return;
+
+      const rect = board.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+        lens.style.display = 'none';
+        return;
+      }
+
+      lens.style.display = 'block';
+      lens.style.left = `${x}px`;
+      lens.style.top = `${y}px`;
+
+      const zoom = 1.85;
+      lensInner.style.width = `${rect.width}px`;
+      lensInner.style.height = `${rect.height}px`;
+      lensInner.style.transform = `translate(${66 - x * zoom}px, ${66 - y * zoom}px) scale(${zoom})`;
+      lensInner.style.transformOrigin = '0 0';
+    }
+
+    function hideBoardMagnifier() {
+      const lens = document.getElementById('magnifierLens');
+      if (lens) lens.style.display = 'none';
+    }
+
+    function renderStage() {
+      if (!state.quizPassed) {
+        renderIntro();
+        return;
+      }
+
+      const stage = state.currentStage;
+      const stageInsects = INSECTS_DATA.filter(i => i.stage === stage);
+      const foundInStage = stageInsects.filter(i => state.foundIds.has(i.id)).length;
+      const allFoundInStage = foundInStage === stageInsects.length;
+
+      if (allFoundInStage && state.unlockedStage === stage && stage < 3) {
+        state.unlockedStage = stage + 1;
+      }
+
+      const stageTitles = {
+        1: { title: '스테이지 1 : 멸종위기 야생생물 Ⅰ급 (8종)', sub: '경기도 광릉숲 참나무 · 한라산 고산 초원 · 강변 모래길' },
+        2: { title: '스테이지 2 : 멸종위기 야생생물 Ⅱ급 (10종)', sub: '수초 가득 맑은 연못 · 야생화 산자락 · 숲속 낙엽길' },
+        3: { title: '스테이지 3 : 멸종위기 야생생물 Ⅱ급 (11종)', sub: '갈대 습지 · 바닷가 모래사장 · 높은 산 꽃밭과 계곡' }
+      };
+
+      const info = stageTitles[stage];
+      const hintInsect = stageInsects.find(i => i.id === state.hintTargetId);
+      const hintPos = hintInsect ? state.stagePlacements.placements[hintInsect.id] : null;
+      const bgVariant = state.stagePlacements.variants ? state.stagePlacements.variants[stage] : 0;
+
+      const renderSceneLayers = (isClone = false) => `
+        ${getStageHabitatSVG(stage, bgVariant)}
+        ${stageInsects.map(ins => {
+          const isFound = state.foundIds.has(ins.id);
+          const pos = state.stagePlacements.placements[ins.id] || ins.spots[0];
+          return `
+            <div
+              ${isClone ? '' : `onclick="onFindInsect('${ins.id}')"`}
+              title="${isFound ? ins.name + ' (발견 완료!)' : '보호색으로 숨은 곤충을 찾아보세요!'}"
+              class="hidden-insect ${isFound ? 'found' : ''}"
+              style="left: ${pos.x}%; top: ${pos.y}%; width: clamp(26px, ${ins.size * 0.062}vw, ${ins.size}px); height: clamp(26px, ${ins.size * 0.062}vw, ${ins.size}px); transform: translate(-50%, -50%) rotate(${pos.rotate}deg);">
+              ${getInsectSVG(ins.id)}
+              ${isFound ? `<div class="absolute -top-2 -right-2 bg-emerald-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-black border-2 border-white shadow">✔</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+        ${getStageForegroundSVG(stage)}
+      `;
+
+      app.innerHTML = `
+        <div class="w-full flex flex-col gap-3">
+          <!-- 상단 스테이지 안내 & 컨트롤 바 -->
+          <div class="bg-white/95 border-3 border-emerald-600 rounded-2xl p-3 sm:px-5 shadow-md flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="title-font text-xl sm:text-2xl text-emerald-900">${info.title}</span>
+                <span class="bg-amber-300 text-amber-950 font-black px-3 py-0.5 rounded-full text-sm border border-amber-500">
+                  발견: ${foundInStage} / ${stageInsects.length}마리
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-gray-600 font-bold">🏡 서식지: ${info.sub}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex bg-emerald-100 p-1 rounded-xl border border-emerald-300 gap-1">
+                ${[1, 2, 3].map(s => {
+                  const isUnlocked = s <= state.unlockedStage;
+                  return `
+                    <button ${isUnlocked ? `onclick="enterUnlockedStage(${s})"` : 'disabled'}
+                      class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-black transition ${stage === s ? 'bg-emerald-700 text-white shadow' : isUnlocked ? 'text-emerald-900 hover:bg-emerald-200' : 'text-gray-400 bg-gray-200/70 cursor-not-allowed'}">
+                      ${isUnlocked ? `${s}단계` : `🔒${s}단계`}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <button onclick="useHint()" ${state.hintsRemaining <= 0 ? 'disabled' : ''}
+                class="btn-game bg-yellow-300 hover:bg-yellow-200 text-amber-950 px-3.5 py-2 rounded-xl text-sm sm:text-base flex items-center gap-1">
+                🔎 돋보기 힌트 (${state.hintsRemaining}/${MAX_HINTS})
+              </button>
+            </div>
+          </div>
+
+          <!-- 서식지 숨은그림찾기 캔버스 영역 -->
+          <div id="habitatBoard"
+            onmousemove="handleBoardMagnifier(event)"
+            onmouseleave="hideBoardMagnifier()"
+            ontouchmove="handleBoardMagnifier(event)"
+            ontouchend="hideBoardMagnifier()"
+            class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[64vh] rounded-3xl overflow-hidden border-4 border-emerald-800 shadow-2xl bg-emerald-950">
+
+            ${renderSceneLayers(false)}
+
+            <!-- 실시간 돋보기 확대 렌즈 -->
+            <div id="magnifierLens" class="magnifier-lens">
+              <div id="magnifierInner" class="relative pointer-events-none">
+                ${renderSceneLayers(true)}
+              </div>
+            </div>
+
+            <!-- 돋보기 힌트 링 -->
+            ${hintPos ? `
+              <div class="hint-ring" style="left: ${hintPos.x}%; top: ${hintPos.y}%; width: 88px; height: 88px;"></div>
+            ` : ''}
+
+            <!-- 스테이지 클리어 배너 오버레이 -->
+            ${allFoundInStage ? `
+              <div class="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-40">
+                <div class="bg-white border-4 border-amber-400 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+                  <div class="text-5xl mb-2">🎊</div>
+                  <h3 class="title-font text-3xl text-emerald-800 mb-2">스테이지 ${stage} 완벽 클리어!</h3>
+                  <p class="text-gray-700 font-bold mb-5">
+                    보호색으로 꼭꼭 숨어 있던 ${stageInsects.length}종의 멸종위기 곤충을 모두 찾아냈어요!
+                  </p>
+                  ${stage < 3 ? `
+                    <button onclick="enterUnlockedStage(${stage + 1})" class="btn-game w-full bg-emerald-500 text-white py-3.5 rounded-2xl text-2xl">
+                      🔓 스테이지 ${stage + 1} 잠금 해제! 출발 🚀
+                    </button>
+                  ` : `
+                    <button onclick="completeAllStages()" class="btn-game w-full bg-gradient-to-r from-amber-400 to-orange-500 text-white py-3.5 rounded-2xl text-2xl">
+                      🏆 명예 수호대 임명장 받기!
+                    </button>
+                  `}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 하단 찾아야 할 곤충 도감 체크리스트 -->
+          <div class="bg-white/95 border-3 border-amber-400 rounded-2xl p-3 shadow-lg">
+            <div class="flex items-center justify-between mb-2 px-1">
+              <span class="title-font text-base sm:text-lg text-amber-950">📋 찾아야 할 멸종위기 곤충 목록 (찾은 곤충을 누르면 도감을 다시 볼 수 있어요!)</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+              ${stageInsects.map(ins => {
+                const isFound = state.foundIds.has(ins.id);
+                return `
+                  <div onclick="${isFound ? `openInsectDetail('${ins.id}')` : ''}"
+                    class="flex items-center gap-2 p-2 rounded-xl border-2 transition ${isFound ? 'bg-emerald-50 border-emerald-500 cursor-pointer hover:bg-emerald-100 shadow-xs' : 'bg-gray-100 border-gray-200 opacity-85'}">
+                    <div class="w-9 h-9 shrink-0 rounded-lg bg-white p-1 border border-gray-200 ${isFound ? '' : 'brightness-0 opacity-30'}">
+                      ${getInsectSVG(ins.id)}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs sm:text-sm font-black truncate ${isFound ? 'text-emerald-900' : 'text-gray-700'}">
+                        ${ins.name}
+                      </div>
+                      <div class="text-[11px] font-bold ${isFound ? 'text-emerald-600' : 'text-gray-400'}">
+                        ${isFound ? '✔ 발견 완료!' : '보호색 은신 중'}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function onFindInsect(id) {
+      if (state.foundIds.has(id)) return;
+      initAudio();
+      playFoundSound();
+      state.foundIds.add(id);
+      if (state.hintTargetId === id) clearHint();
+      updateHeaderStatus();
+      renderStage();
+      openInsectDetail(id);
+    }
+
+    function openInsectDetail(id) {
+      const ins = INSECTS_DATA.find(i => i.id === id);
+      if (!ins) return;
+
+      const badge = document.getElementById('modalBadge');
+      badge.textContent = ins.grade;
+      if (ins.grade.includes('Ⅰ급')) {
+        badge.className = 'inline-block px-3.5 py-1 rounded-full text-sm font-black mb-2 shadow-sm bg-rose-500 text-white';
+      } else if (ins.grade.includes('Ⅱ급')) {
+        badge.className = 'inline-block px-3.5 py-1 rounded-full text-sm font-black mb-2 shadow-sm bg-amber-400 text-amber-950';
+      } else {
+        badge.className = 'inline-block px-3.5 py-1 rounded-full text-sm font-black mb-2 shadow-sm bg-sky-500 text-white';
+      }
+
+      document.getElementById('modalSvgContainer').innerHTML = `
+        <img id="modalRealPhoto" alt="${ins.name} 실제 사진" class="hidden w-full h-full aspect-square object-contain rounded-xl" />
+        <div id="modalFallbackSvg" class="w-full h-full p-2.5 flex items-center justify-center">
+          ${getInsectSVG(ins.id)}
+        </div>
+      `;
+      applyRealInsectPhoto('modalRealPhoto', 'modalFallbackSvg', ins.id, ins.sci);
+
+      document.getElementById('modalTitle').textContent = ins.name;
+      document.getElementById('modalSciName').textContent = ins.sci;
+      document.getElementById('modalHabitat').textContent = ins.habitat;
+      document.getElementById('modalFood').textContent = ins.food;
+      document.getElementById('modalDesc').textContent = ins.desc;
+
+      const modal = document.getElementById('insectModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeInsectModal() {
+      const modal = document.getElementById('insectModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =========================================================================
+       10. 전체 곤충 도감 모달 (Ⅰ급 8종 + Ⅱ급 21종 + 보너스 2종 = 31종, 실제 곤충 사진 연동)
+       ========================================================================= */
+    function openEncyclopediaModal() {
+      const content = document.getElementById('bookContent');
+      const groups = [
+        { title: '🏅 멸종위기 야생생물 Ⅰ급 (8종)', list: INSECTS_DATA.filter(i => i.stage === 1) },
+        { title: '🌿 멸종위기 야생생물 Ⅱ급 (21종)', list: INSECTS_DATA.filter(i => i.stage === 2 || i.stage === 3) },
+        { title: '⭐ 명예 곤충 박사 특별 보너스 도감 (2종)', list: INSECTS_DATA.filter(i => i.stage === 0) }
+      ];
+
+      content.innerHTML = groups.map(g => `
+        <div>
+          <h4 class="title-font text-xl sm:text-2xl text-emerald-900 mb-3 border-b-2 border-emerald-200 pb-1">${g.title}</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+            ${g.list.map(ins => {
+              const unlocked = state.foundIds.has(ins.id) || ins.stage === 0;
+              return `
+                <div onclick="${unlocked ? `openInsectDetail('${ins.id}')` : ''}"
+                  class="rounded-2xl p-3 border-2 text-center transition ${unlocked ? 'bg-white border-emerald-400 cursor-pointer hover:scale-105 shadow-sm' : 'bg-gray-100 border-gray-200'}">
+                  <div class="w-24 h-24 aspect-square mx-auto mb-1.5 rounded-xl overflow-hidden bg-emerald-50/70 border border-emerald-200 flex items-center justify-center ${unlocked ? '' : 'brightness-0 opacity-25'}">
+                    ${unlocked ? `<img id="book_img_${ins.id}" alt="${ins.name}" class="hidden w-full h-full aspect-square object-contain" />` : ''}
+                    <div id="book_svg_${ins.id}" class="w-16 h-16 flex items-center justify-center">
+                      ${getInsectSVG(ins.id)}
+                    </div>
+                  </div>
+                  <div class="title-font text-base ${unlocked ? 'text-emerald-950' : 'text-gray-400'}">
+                    ${unlocked ? ins.name : '???'}
+                  </div>
+                  <div class="text-xs font-bold ${unlocked ? 'text-emerald-600' : 'text-gray-400'}">
+                    ${ins.stage === 0 ? '보너스 공개!' : (unlocked ? '도감 보기' : '미발견')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const modal = document.getElementById('bookModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      INSECTS_DATA.forEach(ins => {
+        const unlocked = state.foundIds.has(ins.id) || ins.stage === 0;
+        if (unlocked) {
+          applyRealInsectPhoto(`book_img_${ins.id}`, `book_svg_${ins.id}`, ins.id, ins.sci);
+        }
+      });
+    }
+
+    function closeEncyclopediaModal() {
+      const modal = document.getElementById('bookModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =========================================================================
+       11. 최종 엔딩 화면: 명예 멸종위기 곤충 수호대 임명장
+       ========================================================================= */
+    function completeAllStages() {
+      playFanfare();
+      // 보너스 2종도 도감에 함께 해금
+      state.foundIds.add('bonus_jangsu');
+      state.foundIds.add('bonus_neopjeok');
+      updateHeaderStatus();
+      state.screen = 'VICTORY';
+      render();
+    }
+
+    function renderVictory() {
+      const today = new Date();
+      const dateStr = `${today.getFullYear()}년 ${today.getMonth() + 1}월 ${today.getDate()}일`;
+
+      app.innerHTML = `
+        <div class="bg-gradient-to-b from-amber-50 via-white to-emerald-50 border-8 border-double border-amber-500 rounded-3xl p-6 sm:p-10 shadow-2xl max-w-3xl mx-auto w-full my-auto text-center">
+          <div class="text-6xl mb-2">🏆🦋🪲🏆</div>
+          <div class="inline-block bg-emerald-600 text-white font-black px-4 py-1 rounded-full text-sm mb-2">
+            대한민국 멸종위기 야생생물 곤충 29종 + 보너스 2종 완주!
+          </div>
+          <h2 class="title-font text-4xl sm:text-5xl text-amber-900 mb-4">
+            명예 곤충 수호대 임명장
+          </h2>
+          <p class="text-lg sm:text-xl text-gray-800 font-bold leading-relaxed bg-amber-100/70 p-5 rounded-2xl border-2 border-amber-300 mb-6">
+            위 어린이는 곤충 탐험대 자격 퀴즈 10문제를 훌륭히 통과하고,<br/>
+            우리나라 환경부 지정 멸종위기 야생생물 곤충류 <span class="text-emerald-700 font-black">29종</span>을<br/>
+            자연 서식지에서 모두 찾아낸 뛰어난 곤충 박사이므로<br/>
+            <span class="text-rose-600 font-black">「명예 멸종위기 곤충 수호대장」</span>으로 임명합니다!
+          </p>
+          <p class="title-font text-xl text-emerald-800 mb-6">${dateStr} · 멸종위기 곤충 탐험 게임 본부</p>
+
+          <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <button onclick="openEncyclopediaModal()" class="btn-game bg-sky-500 text-white px-6 py-4 rounded-2xl text-xl">
+              📖 31종 전체 곤충 도감 구경하기
+            </button>
+            <button onclick="startNewAdventure()" class="btn-game bg-emerald-500 text-white px-6 py-4 rounded-2xl text-xl">
+              🔄 새로운 문제·새 위치로 다시 놀기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      if (state.screen === 'INTRO') renderIntro();
+      else if (state.screen === 'QUIZ') renderQuiz();
+      else if (state.screen === 'STAGE') renderStage();
+      else if (state.screen === 'VICTORY') renderVictory();
+    }
+
+    window.onload = function () {
+      randomizeStagePlacements();
+      updateHeaderStatus();
+      render();
+    };
+  </script>
+</body>
+</html>
